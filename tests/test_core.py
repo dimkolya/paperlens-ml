@@ -96,6 +96,21 @@ class EvidenceTests(unittest.TestCase):
         self.assertFalse(retrieval.contains("qlora", "lora"))
         self.assertTrue(retrieval.contains("rag-sequence", "rag"))
 
+    def test_simple_prompt_changes_style_without_inventing_context(self):
+        hits = [{"id":1, "short":"Doc", "text":"A sample used 17 images."}]
+        with patch.object(models, "generate", return_value={"claims":[]}) as model:
+            for question, short in [("Сколько было изображений?", True),
+                                    ("Что означает RGB?", True),
+                                    ("Сколько фотографий? Кто их подписал?", False),
+                                    ("Опиши процедуру подготовки данных", False)]:
+                with self.subTest(question=question):
+                    _, lookup = answers.generate(question, hits, [])
+                    system, body = model.call_args.args[:2]
+                    self.assertEqual(answers.BRIEF in system, short)
+                    self.assertIn(question, body)
+                    self.assertIn(hits[0]["text"], body)
+                    self.assertEqual(list(lookup), [1])
+
     def test_low_score_stops_generation(self):
         with patch.object(retrieval, "current_index") as idx, patch.object(models, "generate") as gen:
             idx.return_value.retrieve.return_value = {"sources":[{"semantic":.02}], "named":[]}
@@ -145,6 +160,21 @@ class LocalServerTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/ask", headers={**self.headers, "Origin":"https://other.invalid"},
                                           json={"question":"test"}).status_code, 403)
         self.assertEqual(self.client.get("/", headers={"Host":"other.invalid"}).status_code, 400)
+
+    def test_external_link_opens_only_landing_page(self):
+        headers = {"Sec-Fetch-Site":"cross-site", "Sec-Fetch-Mode":"navigate",
+                   "Sec-Fetch-Dest":"document"}
+
+        def code(path, h):
+            with self.client.get(path, headers=h) as response:
+                return response.status_code
+
+        self.assertEqual(code("/", headers), 200)
+        self.assertEqual(code("/", {**headers, "Host":"other.invalid"}), 400)
+        self.assertEqual(code("/api/status", headers), 403)
+        self.assertEqual(code("/api/files/any", headers), 403)
+        self.assertEqual(code("/", {**headers, "Sec-Fetch-Dest":"iframe"}), 403)
+        self.assertEqual(code("/", {**headers, "Sec-Fetch-Mode":"cors"}), 403)
 
     def test_scope_and_empty(self):
         self.upload()

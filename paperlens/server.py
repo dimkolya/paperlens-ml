@@ -22,6 +22,12 @@ def create_app():
 
     @app.before_request
     def origin_check():
+        # A link in the presentation may navigate to the static landing page.
+        # Never grant this exception to an API endpoint or an embedded frame.
+        if (request.method == "GET" and request.path == "/"
+                and request.headers.get("Sec-Fetch-Mode") == "navigate"
+                and request.headers.get("Sec-Fetch-Dest") == "document"):
+            return None
         origin = request.headers.get("Origin")
         if (origin and origin != request.host_url.rstrip("/")) or \
                 request.headers.get("Sec-Fetch-Site") == "cross-site":

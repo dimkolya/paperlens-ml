@@ -22,6 +22,17 @@ SYSTEM = """Ты научный редактор. Отвечай на русск
 подтверждает данный тезис. В поле text — одна или две ясные фразы ПО-РУССКИ с выводом,
 который подтверждается этим предложением и его контекстом. Не добавляй номера ссылок,
 квадратные скобки и Markdown в text. Не повторяй одно и то же. Если данных нет, откажись."""
+# Preserve detailed answers to open questions. Short questions about a single
+# number or a term benefit from retaining the wording in the user's question.
+SIMPLE = re.compile(
+    r"^(?:сколько|на скольких|какой процент|что означает|что значит|как расшифровывается|"
+    r"how many|what does .{1,32} stand for)\b", re.I)
+BRIEF = (
+    "\nОтвечай максимально коротко, ровно одним тезисом. Для числового вопроса форма ответа: "
+    "«X [что считали?]». Скопируй название величины из вопроса. Включай число и единицу измерения, "
+    "без дополнительного пояснения или обозначения. Для вопроса об определении термина найди среди "
+    "источников первое определение, расшифруй сокращение и поясни назначение. Не пересказывай "
+    "результаты тестов.")
 SCHEMA = {
     "type": "object",
     "properties": {"claims": {"type": "array", "maxItems": 4, "items": {
@@ -118,7 +129,7 @@ def compare(question, hits, named):
 def generate(question, hits, named, strict=False):
     lookup, groups = evidence_table(hits)
     task = {"question": question, "fragments": groups, "answer_this_question": question}
-    extra = ""
+    extra = BRIEF if SIMPLE.search(question) and question.count("?") <= 1 else ""
     if strict:
         task["allowed_evidence"] = {
             name: [k for k, (h, _, _) in lookup.items() if h["short"] == name] for name in named}
