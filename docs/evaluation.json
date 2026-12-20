@@ -1,0 +1,433 @@
+{
+  "summary": {
+    "documents": 12,
+    "pages": 278,
+    "chunks": 1106,
+    "embedding": "qwen3-embedding:0.6b",
+    "generator": "qwen3:8b",
+    "k": 7,
+    "positives": 14,
+    "vector_hits": 10,
+    "hybrid_hits": 14,
+    "answers": 14,
+    "negatives": 3,
+    "abstentions": 3,
+    "citations": 21,
+    "all_locators_valid": true,
+    "median_positive_ms": 1545.5
+  },
+  "cases": [
+    {
+      "question": "Сколько голов внимания было в базовом Transformer?",
+      "expected": {
+        "Transformer": [
+          5
+        ]
+      },
+      "vector": false,
+      "hybrid": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "Transformer",
+          5
+        ]
+      ],
+      "answer": [
+        "В базовом Transformer использовано 8 параллельных слоев внимания или голов."
+      ],
+      "total_ms": 1182
+    },
+    {
+      "question": "Какие две задачи использовали для предобучения BERT?",
+      "expected": {
+        "BERT": [
+          2,
+          4
+        ]
+      },
+      "vector": false,
+      "hybrid": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "BERT",
+          2
+        ]
+      ],
+      "answer": [
+        "Для предобучения BERT использовали две задачи: masked language model и next sentence prediction."
+      ],
+      "total_ms": 1069
+    },
+    {
+      "question": "В чём отличие RAG-Sequence от RAG-Token?",
+      "expected": {
+        "RAG": [
+          3
+        ]
+      },
+      "vector": true,
+      "hybrid": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "RAG",
+          3
+        ]
+      ],
+      "answer": [
+        "RAG-Sequence использует один документ для генерации всего ответа, а RAG-Token использует разные документы для каждого токена."
+      ],
+      "total_ms": 1299
+    },
+    {
+      "question": "Какие веса остаются замороженными в LoRA?",
+      "expected": {
+        "LoRA": [
+          1,
+          4
+        ]
+      },
+      "vector": true,
+      "hybrid": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "LoRA",
+          1
+        ],
+        [
+          "LoRA",
+          2
+        ]
+      ],
+      "answer": [
+        "В LoRA заморожены предобученные веса модели.",
+        "Заморожены веса, которые не подвергаются оптимизации."
+      ],
+      "total_ms": 1596
+    },
+    {
+      "question": "Какое квантование базовой модели используется в QLoRA?",
+      "expected": {
+        "QLoRA": [
+          1,
+          5
+        ]
+      },
+      "vector": true,
+      "hybrid": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "QLoRA",
+          1
+        ]
+      ],
+      "answer": [
+        "В QLoRA используется 4-битное квантование базовой модели."
+      ],
+      "total_ms": 1418
+    },
+    {
+      "question": "Зачем нужны остаточные связи в ResNet?",
+      "expected": {
+        "ResNet": [
+          1,
+          2,
+          3
+        ]
+      },
+      "vector": true,
+      "hybrid": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "ResNet",
+          2
+        ],
+        [
+          "ResNet",
+          3
+        ]
+      ],
+      "answer": [
+        "Остаточные связи позволяют оптимизировать residual mapping, что проще, чем обучать оригинальную функцию.",
+        "Остаточные связи не добавляют дополнительных параметров и сложности, что позволяет сравнивать сети на равных условиях."
+      ],
+      "total_ms": 1904
+    },
+    {
+      "question": "Как ViT превращает изображение в последовательность?",
+      "expected": {
+        "ViT": [
+          1,
+          3
+        ]
+      },
+      "vector": true,
+      "hybrid": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "ViT",
+          3
+        ],
+        [
+          "ViT",
+          3
+        ]
+      ],
+      "answer": [
+        "ViT преобразует изображение в последовательность, разделяя его на фрагменты (patches) и преобразуя каждый из них в вектор.",
+        "Далее к каждому вектору добавляется позиционное вложение, и полученная последовательность векторов подается на вход стандартного Transformer-энкодера."
+      ],
+      "total_ms": 1747
+    },
+    {
+      "question": "Сколько пар изображение-текст использовали для обучения CLIP?",
+      "expected": {
+        "CLIP": [
+          1,
+          2,
+          3
+        ]
+      },
+      "vector": true,
+      "hybrid": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "CLIP",
+          2
+        ]
+      ],
+      "answer": [
+        "Для обучения CLIP использовали 400 миллионов пар изображение-текст."
+      ],
+      "total_ms": 1415
+    },
+    {
+      "question": "Что определяет дискриминатор в GAN?",
+      "expected": {
+        "GAN": [
+          1,
+          2
+        ]
+      },
+      "vector": true,
+      "hybrid": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "GAN",
+          4
+        ],
+        [
+          "GAN",
+          4
+        ]
+      ],
+      "answer": [
+        "Дискриминатор определяет вероятность того, что данные пришли из реального распределения pdata, а не из синтетического распределения pg.",
+        "Дискриминатор максимизирует логарифмическую вероятность для оценки условной вероятности P(Y = y|x), где Y указывает, пришла ли x из pdata или из pg."
+      ],
+      "total_ms": 1979
+    },
+    {
+      "question": "Какой шум добавляют на прямом шаге в DDPM?",
+      "expected": {
+        "DDPM": [
+          2
+        ]
+      },
+      "vector": true,
+      "hybrid": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "DDPM",
+          2
+        ]
+      ],
+      "answer": [
+        "На прямом шаге в DDPM добавляется гауссовский шум согласно вариационному расписанию β1,...,βT."
+      ],
+      "total_ms": 1495
+    },
+    {
+      "question": "Где работает диффузия в LDM?",
+      "expected": {
+        "LDM": [
+          1,
+          2,
+          3,
+          4
+        ]
+      },
+      "vector": true,
+      "hybrid": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "LDM",
+          1
+        ]
+      ],
+      "answer": [
+        "Диффузия в LDM работает в латентном пространстве мощных предобученных автоэнкодеров."
+      ],
+      "total_ms": 1365
+    },
+    {
+      "question": "Почему оценки моментов в Adam смещены к нулю?",
+      "expected": {
+        "Adam": [
+          2
+        ]
+      },
+      "vector": true,
+      "hybrid": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "Adam",
+          2
+        ],
+        [
+          "Adam",
+          3
+        ]
+      ],
+      "answer": [
+        "Моменты инициализируются как нули, что приводит к смещению оценок к нулю, особенно на начальных этапах обучения.",
+        "Смещение вызвано инициализацией среднего и второго момента как нулей, что влияет на оценку второго момента."
+      ],
+      "total_ms": 1946
+    },
+    {
+      "question": "Чем QLoRA отличается от LoRA в работе с весами модели?",
+      "expected": {
+        "LoRA": [
+          1
+        ],
+        "QLoRA": [
+          1
+        ]
+      },
+      "vector": false,
+      "hybrid": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "LoRA",
+          1
+        ],
+        [
+          "QLoRA",
+          1
+        ]
+      ],
+      "answer": [
+        "LoRA фиксирует веса предобученной модели и вставляет обучаемые матрицы разложения ранга в каждый слой архитектуры Transformer.",
+        "QLoRA использует 4-битное квантование предобученной модели для уменьшения потребления памяти."
+      ],
+      "total_ms": 2245
+    },
+    {
+      "question": "Как ViT и Transformer представляют входные данные?",
+      "expected": {
+        "ViT": [
+          3
+        ],
+        "Transformer": [
+          2,
+          3
+        ]
+      },
+      "vector": false,
+      "hybrid": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "Transformer",
+          3
+        ],
+        [
+          "ViT",
+          3
+        ]
+      ],
+      "answer": [
+        "Transformer использует слои векторного представления размером 512, чтобы представлять входные данные.",
+        "ViT преобразует изображение в последовательность плоских фрагментов, которые затем проецируются в пространство размерности D."
+      ],
+      "total_ms": 1741
+    },
+    {
+      "question": "Какая завтра погода в Якутске?",
+      "expected": {},
+      "vector": null,
+      "hybrid": null,
+      "accepted": false,
+      "reason": "low_similarity",
+      "anchors": true,
+      "cited": [],
+      "answer": [],
+      "total_ms": 681
+    },
+    {
+      "question": "В каком городе родился первый автор работы про BERT?",
+      "expected": {},
+      "vector": null,
+      "hybrid": null,
+      "accepted": false,
+      "reason": "not_in_sources",
+      "anchors": true,
+      "cited": [],
+      "answer": [],
+      "total_ms": 712
+    },
+    {
+      "question": "Какой код контрольного запуска у эксперимента «Кедр-17»?",
+      "expected": {},
+      "vector": null,
+      "hybrid": null,
+      "accepted": false,
+      "reason": "low_similarity",
+      "anchors": true,
+      "cited": [],
+      "answer": [],
+      "total_ms": 792
+    }
+  ]
+}

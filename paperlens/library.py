@@ -1,0 +1,139 @@
+"""SQLite is both the document store and the persistent embedding cache."""
+import hashlib
+import json
+import sqlite3
+import threading
+import time
+from contextlib import contextmanager
+from pathlib import Path
+
+import numpy as np
+
+from . import models
+from .documents import parse, DocumentError
+from .settings import CATALOG, DATA, DB, EMBED, INDEX_VERSION
+
+LOCK = threading.RLock()
+SIGNATURE = EMBED + "/" + INDEX_VERSION
+COLS = "key,short,title,filename,arxiv,authors,year,topic,pages,pieces,builtin"
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS docs(
+ key TEXT PRIMARY KEY, short TEXT, title TEXT, filename TEXT, arxiv TEXT,
+ authors TEXT, year INTEGER, topic TEXT, pages INTEGER, pieces INTEGER,
+ builtin INTEGER, terms TEXT, stamp TEXT, original BLOB
+);
+CREATE TABLE IF NOT EXISTS chunks(
+ doc TEXT REFERENCES docs(key) ON DELETE CASCADE,
+ n INTEGER, page INTEGER, text TEXT, vector BLOB,
+ PRIMARY KEY (doc,n)
+);
+"""
+
+
+@contextmanager
+def connection():
+    DB.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(DB, timeout=30)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys=ON")
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
+
+
+def initialize():
+    with connection() as conn:
+        conn.executescript(SCHEMA)
+
+
+def listing():
+    with connection() as conn:
+        return [dict(row) for row in conn.execute(
+            f"SELECT {COLS} FROM docs WHERE stamp=? ORDER BY builtin ASC,rowid",
+            (SIGNATURE,))]
+
+
+def content(key):
+    with connection() as conn:
+        return conn.execute("SELECT filename,original FROM docs WHERE key=?", (key,)).fetchone()
+
+
+def index_document(data, filename, meta=None, progress=None):
+    """Atomic replacement. Failed parsing/embedding never discards the previous document."""
+    with LOCK:
+        key = hashlib.sha256(data).hexdigest()
+        with connection() as db:
+            prior = db.execute(f"SELECT {COLS},stamp FROM docs WHERE key=?", (key,)).fetchone()
+            if prior and prior["stamp"] == SIGNATURE and (not meta or prior["builtin"]):
+                return key, False
+        pages, chunks = parse(data, filename, article=bool(meta))
+        doc = meta or {}
+        title = doc.get("title", Path(filename).stem[:160])
+        short = doc.get("short", title[:50])
+        arxiv = f"{doc['id']}v{doc['version']}" if meta else None
+        values = (key, short, title, filename, arxiv, doc.get("authors"), doc.get("year"),
+                  doc.get("topic", "Мои файлы"), pages, len(chunks), int(bool(meta)),
+                  json.dumps(doc.get("terms", []), ensure_ascii=False), SIGNATURE, data)
+        rows = []
+        prefix = f"{short}. {title}\n" if meta else f"{title}\n"
+        for start in range(0, len(chunks), 12):
+            batch = chunks[start:start+12]
+            vectors = models.embed([prefix + text for _, text in batch])
+            for i, ((page, text), vec) in enumerate(zip(batch, vectors), start + 1):
+                rows.append((key, i, page, text, vec.astype("<f4").tobytes()))
+            if progress:
+                progress(len(rows), len(chunks))
+        with connection() as db:
+            db.execute("DELETE FROM docs WHERE key=?", (key,))
+            db.execute("INSERT INTO docs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", values)
+            db.executemany("INSERT INTO chunks VALUES (?,?,?,?,?)", rows)
+        return key, True
+
+
+def remove(key):
+    with LOCK, connection() as conn:
+        changed = conn.execute("DELETE FROM docs WHERE key=? AND builtin=0", (key,))
+        return bool(changed.rowcount)
+
+
+def passages(selected=None):
+    with connection() as db:
+        rows = db.execute("""
+        SELECT c.doc,c.n,c.page,c.text,c.vector,d.short,d.title,d.arxiv,d.terms,
+               d.filename,d.year,d.authors,d.builtin
+        FROM chunks c JOIN docs d ON c.doc=d.key WHERE d.stamp=? ORDER BY d.rowid,c.n
+        """, (SIGNATURE,))
+        return [dict(row) for row in rows if selected is None or row["doc"] in selected]
+
+
+def bootstrap(log=print):
+    initialize()
+    known = {doc["key"] for doc in listing() if doc["builtin"]}
+    for m in CATALOG:
+        if m["sha256"] in known:
+            continue
+        name = f"{m['id']}v{m['version']}.pdf"
+        path = DATA / "papers" / name
+        if not path.is_file():
+            log(f"Нет {name}. Для полной коллекции запустите fetch_papers.py")
+            continue
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != m["sha256"]:
+            raise DocumentError(f"{name}: контрольная сумма не совпадает. Запустите fetch_papers.py.")
+        started = time.monotonic()
+        log(f"Чтение и индексация: {m['short']} …")
+        index_document(data, name, m)
+        log(f"  {m['short']} готово за {time.monotonic()-started:.1f} с")
+    with connection() as db:
+        stale = db.execute("SELECT filename,original FROM docs WHERE stamp<>? AND builtin=0",
+                           (SIGNATURE,)).fetchall()
+    for item in stale:
+        index_document(item["original"], item["filename"])
+    docs = listing()
+    log(f"Документов: {len(docs)}. Фрагментов: {sum(d['pieces'] for d in docs)}.")
+
+
+if __name__ == "__main__":
+    bootstrap()

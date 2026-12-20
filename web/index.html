@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>PaperLens — поиск по статьям об ML</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/mark.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="preload" href="/assets/fonts/Manrope.ttf" as="font" type="font/ttf" crossorigin>
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#question">Перейти к вопросу</a>
+  <button id="veil" aria-label="Закрыть библиотеку" hidden></button>
+  <aside id="side" aria-label="Библиотека">
+    <div class="brand-row">
+      <a class="brand" href="/" id="logo"><img src="/assets/mark.svg" width="36" height="36" alt="">PaperLens</a>
+      <button class="bare mobile" data-icon="cross" id="closeSide" aria-label="Закрыть библиотеку"></button>
+    </div>
+    <div class="side-actions">
+      <button class="button secondary wide" id="new" data-icon="plus">Новый вопрос</button>
+    </div>
+    <div class="shelf-heading">
+      <h2>Библиотека <span id="docCount"></span></h2>
+      <button class="bare" data-icon="search" id="findBtn" title="Поиск по названию" aria-label="Поиск по названию"></button>
+    </div>
+    <div class="filter-wrap" id="filterWrap" hidden><input type="search" id="filter" placeholder="Найти статью" aria-label="Найти статью"></div>
+    <label class="selectall"><input id="all" type="checkbox" checked> Все документы</label>
+    <div id="docs"></div>
+    <div class="side-bottom">
+      <button class="button primary wide" id="upload" data-icon="upload">Добавить файл</button>
+      <p>PDF, DOCX, TXT, MD до 45 МиБ</p>
+    </div>
+  </aside>
+  <div id="main">
+    <header>
+      <div class="titlebar">
+        <button id="library" class="bare" data-icon="panel" title="Библиотека" aria-label="Библиотека" aria-controls="side"></button>
+        <span class="division"></span>
+        <span class="section-name">Машинное обучение</span><strong class="mobile">PaperLens</strong>
+      </div>
+      <div class="header-tools">
+        <button class="quiet" id="history" data-icon="history" aria-label="История вопросов"><span>История</span></button>
+        <span class="division"></span>
+        <button class="quiet" id="status" title="Модели и индекс"><span id="led"></span><span id="state">Проверка…</span></button>
+      </div>
+    </header>
+    <main>
+      <section id="landing">
+        <div class="welcome">
+          <div id="wave" aria-hidden="true"></div>
+          <h1>Что ищем в статьях?</h1>
+          <p id="subtitle">Задай вопрос по-русски и проверь ответ по первоисточникам.</p>
+        </div>
+        <div id="inputHome">
+          <form id="composer">
+            <label class="sr" for="question">Вопрос по документам</label>
+            <textarea id="question" rows="2" placeholder="Например, как устроено внимание в Transformer?" maxlength="650" required></textarea>
+            <div class="compose-controls">
+              <button id="scope" type="button" class="quiet" data-icon="stack"><span id="scopeText">Все документы</span></button>
+              <button id="send" class="button primary" type="submit"><span>Спросить</span><i data-icon="arrowUp"></i></button>
+            </div>
+          </form>
+        </div>
+        <div id="examples">
+          <h2>Примеры вопросов</h2>
+          <div id="prompts"></div>
+        </div>
+        <div id="customHint" hidden>
+          <p>Задай вопрос о выбранном документе. Для сравнения можно отметить несколько работ.</p>
+          <button class="inlink" id="allAgain">Вернуть все статьи</button>
+        </div>
+      </section>
+      <section id="result" hidden aria-label="Ответ">
+        <div id="reading">
+          <div id="leftRead">
+            <div class="backline">
+              <button id="back" data-icon="arrowLeft" class="quiet">Новый вопрос</button>
+              <button id="edit" data-icon="edit" class="quiet">Изменить</button>
+            </div>
+            <h1 id="asked" tabindex="-1"></h1>
+            <div id="pending" role="status" hidden><span class="spinner"></span><span id="progress"></span></div>
+            <div id="answer"></div>
+            <div id="responseTools" hidden>
+              <button class="quiet" id="copy" data-icon="copy">Скопировать</button>
+              <button class="quiet" id="save" data-icon="download">Сохранить</button>
+              <span id="elapsed"></span>
+            </div>
+            <details id="trace" hidden>
+              <summary>Как найден ответ</summary>
+              <div id="steps"></div>
+            </details>
+          </div>
+          <div id="sources" hidden>
+            <div class="source-heading"><h2 id="sourcesTitle">Источники ответа</h2><span id="sourceCount"></span></div>
+            <div id="sourceList"></div>
+          </div>
+        </div>
+        <div id="inputResult"></div>
+      </section>
+    </main>
+  </div>
+  <dialog id="modal" aria-labelledby="modalHeading">
+    <div class="modal-head"><h2 id="modalHeading"></h2><button class="bare" id="closeModal" data-icon="cross" aria-label="Закрыть окно"></button></div>
+    <div id="modalBody"></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <noscript>Для работы локального интерфейса включите JavaScript.</noscript>
+</body>
+</html>
