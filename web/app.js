@@ -8,6 +8,7 @@ const input = $('question')
 const placeholder = input.placeholder
 let docs = [],
   models = {},
+  vectors = {},
   history = [],
   current = null,
   live = null,
@@ -44,14 +45,18 @@ async function refresh() {
   try {
     const data = await api('/api/status')
     models = data.models
+    vectors = data.vectors || {}
     setDocs(data.docs)
     connectionError = models.ready
       ? ''
       : models.running
         ? 'Запусти Setup.cmd. Не установлены модели ' + models.missing.join(', ') + '.'
         : 'Запусти Ollama, чтобы отвечать на вопросы.'
+    if (!connectionError && !vectors.ready)
+      connectionError = vectors.error || 'Индекс Qdrant не готов. Перезапусти PaperLens.'
   } catch (e) {
     models = {}
+    vectors = {}
     connectionError = e.message
   }
   $('offline').hidden = !connectionError
@@ -64,17 +69,21 @@ function stats() {
   const list = tag('dl', 'search-stats')
   const rows = [
     ['Ответы и ранжирование', models.chat],
-    ['Векторный поиск', models.embedding],
+    ['Эмбеддинги', models.embedding],
+    ['Векторная база', vectors.ready ? vectors.engine + ' ' + vectors.version : 'Нет связи'],
+    ['Размерность вектора', vectors.size],
+    ['Индекс', vectors.indexed ? 'HNSW' : vectors.ready ? 'Полный перебор' : '—'],
+    ['Метрика', vectors.distance === 'Cosine' ? 'Косинусное сходство' : vectors.distance],
     ['В базе', count(docs.length)],
     ['Страниц PDF', docs.reduce((s, d) => s + (d.pages || 0), 0).toLocaleString('ru-RU')],
-    ['Фрагментов', docs.reduce((s, d) => s + d.pieces, 0).toLocaleString('ru-RU')],
+    ['Векторов в Qdrant', vectors.points?.toLocaleString('ru-RU')],
   ]
   for (const [label, value] of rows) list.append(tag('dt', '', label), tag('dd', '', value || '—'))
   const note = tag(
     'p',
     'note',
     connectionError ||
-      'Обе модели работают на этом компьютере. После трёх минут простоя Ollama освобождает память. При следующем вопросе модели загрузятся снова.'
+      'Обе модели работают на этом компьютере. Через три минуты простоя Ollama освобождает память.'
   )
   const actions = tag('div', 'actions')
   actions.append(button('Граф состояний', 'inlink', () => showGraph(() => current || live), 'graph'))
@@ -100,9 +109,12 @@ function stats() {
       if (actions.isConnected && $('modal').open) stats()
     })
   )
-  modal('Локальные модели', list, note, actions)
+  modal('Модели и поиск', list, note, actions)
 }
-$('status').onclick = stats
+$('status').onclick = async () => {
+  await refresh()
+  if (!busy) stats()
+}
 $('graphOpen').onclick = () => showGraph(() => current || live)
 
 function focusQuestion() {
@@ -334,12 +346,16 @@ input.onkeydown = (e) => {
   }
 }
 function fromHash() {
-  if (location.hash === '#graph') {
-    window.history.replaceState(null, '', location.pathname + location.search)
-    showGraph(() => current || live)
-  }
+  const target = location.hash
+  if (target !== '#graph' && target !== '#index') return
+  window.history.replaceState(null, '', location.pathname + location.search)
+  if (target === '#graph') showGraph(() => current || live)
+  else $('status').click()
 }
 window.addEventListener('hashchange', fromHash)
-fromHash()
 for (const prompt of prompts) prompt.onclick = () => ask(prompt.textContent.replace(/\s+/g, ' '))
-refresh()
+if (location.hash === '#index') fromHash()
+else {
+  fromHash()
+  refresh()
+}

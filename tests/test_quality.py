@@ -7,7 +7,7 @@ import numpy as np
 
 from paperlens import answers, evidence, library, models, retrieval, server
 
-from .test_research import row
+from .test_research import mock_qdrant, row
 
 
 class IndexUpdateTests(unittest.TestCase):
@@ -25,13 +25,15 @@ class IndexUpdateTests(unittest.TestCase):
         base = retrieval.Index(papers())
         updated = retrieval.Index(personal(), base)
         rebuilt = retrieval.Index(papers() + personal())
-        self.assertIs(base.blocks[0], updated.blocks[0])
+        self.assertEqual(updated.point_ids, rebuilt.point_ids)
+        self.assertEqual(updated.by_id, rebuilt.by_id)
         self.assertIs(base.lexical.layers[0], updated.lexical.layers[0])
         self.assertNotIn("File", base.documents)
         self.assertEqual(updated.ranges, rebuilt.ranges)
         for query in [{"green"}, {"red", "blue", "personal"}, {"train"}, {"absent"}]:
             np.testing.assert_allclose(updated.lexical.score(query), rebuilt.lexical.score(query))
         with (
+            mock_qdrant(rebuilt.rows),
             patch.object(models, "embed_queries", return_value=np.array([[0.8, 0.6]])),
             patch.object(retrieval, "plan", return_value=retrieval.Plan()),
         ):

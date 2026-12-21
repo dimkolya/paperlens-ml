@@ -913,6 +913,16 @@ body:has(dialog[open]) {
     column-gap: 7px;
   }
 }
+@media (max-width: 520px) {
+  .search-stats {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+  .search-stats dd {
+    text-align: left;
+    margin-bottom: 9px;
+  }
+}
 @media (max-width: 370px) {
   #upload {
     font-size: 0.8125rem;

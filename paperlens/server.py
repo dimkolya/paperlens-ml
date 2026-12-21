@@ -8,7 +8,7 @@ from functools import wraps
 from flask import Flask, jsonify, request, send_file, send_from_directory
 from werkzeug.exceptions import HTTPException
 
-from . import answers, arxiv, library, models, retrieval
+from . import answers, arxiv, library, models, retrieval, vectors
 from .documents import DocumentError
 from .settings import MAX_BYTES, ROOT
 
@@ -84,6 +84,7 @@ def create_app():
     def validation(exc):
         return jsonify(error=str(exc)), 400
 
+    @app.errorhandler(vectors.QdrantError)
     @app.errorhandler(models.ModelError)
     def model_down(exc):
         return jsonify(error=str(exc)), 503
@@ -98,7 +99,28 @@ def create_app():
 
     @app.get("/api/status")
     def status():
-        return jsonify(service="PaperLens", models=models.status(), docs=library.listing())
+        return jsonify(
+            service="PaperLens",
+            models=models.status(),
+            docs=library.listing(),
+            vectors=vectors.store().status(),
+        )
+
+    def ensure_index():
+        state = vectors.store().status()
+        if not state["ready"]:
+            raise vectors.QdrantError(
+                state.get("error") or "Перезапустите PaperLens для сверки с Qdrant."
+            )
+
+    def changed(key):
+        retrieval.invalidate(uploads_only=True)
+        try:
+            vectors.store().sync(key)
+        except vectors.QdrantError as exc:
+            raise vectors.QdrantError(
+                "Изменение сохранено в SQLite. Перезапустите PaperLens для синхронизации с Qdrant."
+            ) from exc
 
     @app.get("/api/files/<key>")
     def file(key):
@@ -126,9 +148,10 @@ def create_app():
         if not name or len(name) > 180:
             raise DocumentError("Сократите имя файла до 180 символов.")
         data = f.read(MAX_BYTES + 1)
+        ensure_index()
         key, created = library.index_document(data, name)
         if created:
-            retrieval.invalidate(uploads_only=True)
+            changed(key)
         return jsonify(key=key, created=created, docs=library.listing())
 
     @app.post("/api/arxiv")
@@ -136,17 +159,19 @@ def create_app():
     def add_arxiv():
         data = request.get_json()
         ref = arxiv.identifier(data.get("reference") if isinstance(data, dict) else None)
+        ensure_index()
         key, created = arxiv.import_paper(ref)
         if created:
-            retrieval.invalidate(uploads_only=True)
+            changed(key)
         return jsonify(key=key, created=created, docs=library.listing())
 
     @app.delete("/api/files/<key>")
     @exclusive
     def delete(key):
+        ensure_index()
         if not library.remove(key):
             return jsonify(error="Этот документ нельзя удалить из подборки."), 400
-        retrieval.invalidate(uploads_only=True)
+        changed(key)
         return jsonify(docs=library.listing())
 
     @app.post("/api/unload")

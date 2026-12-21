@@ -1,0 +1,135 @@
+{
+  "summary": {
+    "vector_db": "Qdrant 1.21.0",
+    "embedding": "embeddinggemma:300m",
+    "builtin_points": 46560,
+    "questions": 24,
+    "k": 7,
+    "limit": 512,
+    "hnsw_ef": 2048,
+    "matches_at_k": 168,
+    "matches_at_limit": 12232
+  },
+  "cases": [
+    {
+      "question": "Сколько голов внимания было в базовом Transformer?",
+      "matches_at_k": 7,
+      "matches_at_limit": 509
+    },
+    {
+      "question": "Какие две задачи использовали для предобучения BERT?",
+      "matches_at_k": 7,
+      "matches_at_limit": 511
+    },
+    {
+      "question": "В чём отличие RAG-Sequence от RAG-Token?",
+      "matches_at_k": 7,
+      "matches_at_limit": 512
+    },
+    {
+      "question": "Какие веса остаются замороженными в LoRA?",
+      "matches_at_k": 7,
+      "matches_at_limit": 512
+    },
+    {
+      "question": "Какое квантование базовой модели используется в QLoRA?",
+      "matches_at_k": 7,
+      "matches_at_limit": 512
+    },
+    {
+      "question": "Зачем нужны остаточные связи в ResNet?",
+      "matches_at_k": 7,
+      "matches_at_limit": 508
+    },
+    {
+      "question": "Как ViT превращает изображение в последовательность?",
+      "matches_at_k": 7,
+      "matches_at_limit": 511
+    },
+    {
+      "question": "Сколько пар изображение-текст использовали для обучения CLIP?",
+      "matches_at_k": 7,
+      "matches_at_limit": 511
+    },
+    {
+      "question": "Что определяет дискриминатор в GAN?",
+      "matches_at_k": 7,
+      "matches_at_limit": 512
+    },
+    {
+      "question": "Какой шум добавляют на прямом шаге в DDPM?",
+      "matches_at_k": 7,
+      "matches_at_limit": 512
+    },
+    {
+      "question": "Где работает диффузия в LDM?",
+      "matches_at_k": 7,
+      "matches_at_limit": 512
+    },
+    {
+      "question": "Почему оценки моментов в Adam смещены к нулю?",
+      "matches_at_k": 7,
+      "matches_at_limit": 510
+    },
+    {
+      "question": "Чем QLoRA отличается от LoRA в работе с весами модели?",
+      "matches_at_k": 7,
+      "matches_at_limit": 512
+    },
+    {
+      "question": "Как ViT и Transformer представляют входные данные?",
+      "matches_at_k": 7,
+      "matches_at_limit": 512
+    },
+    {
+      "question": "Сколько оптимизаторов сравнили в работе arXiv:2609.23055?",
+      "matches_at_k": 7,
+      "matches_at_limit": 512
+    },
+    {
+      "question": "Какой оптимизатор использовали для обучения всех моделей в DiT?",
+      "matches_at_k": 7,
+      "matches_at_limit": 511
+    },
+    {
+      "question": "Какую постоянную скорость обучения и размер батча использовали в DiT?",
+      "matches_at_k": 7,
+      "matches_at_limit": 511
+    },
+    {
+      "question": "Какие методы снизили итоговую функцию потерь в задаче восстановления траекторий в arXiv:2510.19376?",
+      "matches_at_k": 7,
+      "matches_at_limit": 496
+    },
+    {
+      "question": "С чем связывает персонализируемый объект DreamBooth?",
+      "matches_at_k": 7,
+      "matches_at_limit": 500
+    },
+    {
+      "question": "Что генерирует HyDE перед векторным поиском?",
+      "matches_at_k": 7,
+      "matches_at_limit": 504
+    },
+    {
+      "question": "Сколько наборов данных собрали в первой статье BEIR?",
+      "matches_at_k": 7,
+      "matches_at_limit": 506
+    },
+    {
+      "question": "Как FlashAttention сокращает обращения к памяти GPU?",
+      "matches_at_k": 7,
+      "matches_at_limit": 512
+    },
+    {
+      "question": "Что квантуют в 8-bit Optimizers для экономии памяти?",
+      "matches_at_k": 7,
+      "matches_at_limit": 512
+    },
+    {
+      "question": "От какого гиперпараметра авторы AdamW отделяют настройку weight decay?",
+      "matches_at_k": 7,
+      "matches_at_limit": 512
+    }
+  ]
+}

@@ -14,7 +14,7 @@ from urllib.request import ProxyHandler, build_opener
 
 from waitress import create_server
 
-from paperlens import library, models, retrieval
+from paperlens import library, models, qdrant, retrieval, vectors
 from paperlens.server import create_app
 from paperlens.settings import CATALOG, CHAT, HOST, PORT
 
@@ -64,7 +64,7 @@ def ensure_models(prepare):
 def main():
     parser = argparse.ArgumentParser(description="PaperLens")
     parser.add_argument(
-        "--prepare", action="store_true", help="Download missing models and papers."
+        "--prepare", action="store_true", help="Download Qdrant, missing models and papers."
     )
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--quick", action="store_true", help="Prepare just the starter collection.")
@@ -78,6 +78,8 @@ def main():
     ensure_models(args.prepare)
     if args.prepare:
         import fetch_papers
+
+        qdrant.install()
 
         library.initialize()
         library.migrate_embeddings()
@@ -95,6 +97,9 @@ def main():
         if not cached:
             raise RuntimeError("Статьи недоступны. Проверьте подключение и повторите Setup.cmd.")
     library.bootstrap()
+    print("Подключаю локальную базу Qdrant…", flush=True)
+    index = vectors.store()
+    print(f"Qdrant {qdrant.VERSION} · {qdrant.HOST}:{qdrant.PORT} · {index.size} векторов")
     docs = library.listing()
     if sum(d["builtin"] for d in docs) != len(CATALOG):
         print("Коллекция arXiv неполная. Для её загрузки запустите Setup.cmd.")

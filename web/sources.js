@@ -128,7 +128,9 @@ function explain(r) {
     stats.append(tag('dt', '', name), tag('dd', '', value))
   }
   item('База', count(r.documents) + ', ' + parts(r.pool))
-  item('Поиск', r.embedding + ' и BM25')
+  item('Поиск', r.vector_db + ' и BM25')
+  item('Эмбеддинги', r.embedding)
+  item('Кандидатов на первом проходе', r.candidate_count.toLocaleString('ru-RU'))
   if (r.reviewed) item('После ранжирования', parts(r.reviewed.length) + ' из ' + r.sources.length)
   item('Проходов поиска', String(r.rounds))
   item('Ранжирование и ответ', r.model)

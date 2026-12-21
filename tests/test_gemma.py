@@ -111,7 +111,9 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual([tuple(library.content(k)) for k in self.keys], before)
         self.assertEqual(library.listing()[0]["arxiv"], "1234.56789v3")
         self.assertEqual(library.listing()[0]["authors"], "Example")
-        self.assertEqual([len(h["vector"]) for h in library.passages()], [3072, 3072])
+        self.assertEqual(
+            [len(h["vector"]) for h in library.passages(with_vectors=True)], [3072, 3072]
+        )
 
     def test_non_contiguous_offsets_rollback_stamp(self):
         with library.connection() as conn:

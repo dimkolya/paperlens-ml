@@ -1,4 +1,4 @@
-"""Transparent hybrid ranking for a local full-text collection. No vector service needed."""
+"""Hybrid retrieval over Qdrant neighbors, lexical hits and named papers."""
 
 import json
 import math
@@ -10,7 +10,7 @@ from collections import Counter
 
 import numpy as np
 
-from . import library, models
+from . import library, models, vectors
 from .planner import Plan, plan
 
 TOKEN = re.compile(r"[^\W_]+(?:[./-][^\W_]+)*", re.UNICODE)
@@ -273,8 +273,12 @@ class Index:
         self.signals = {}
         self.measured_vision = set()
         self.rows = rows
-        vectors = np.stack([np.frombuffer(r.pop("vector"), dtype="<f4") for r in rows])
-        self.blocks = (*base.blocks, vectors) if base else (vectors,)
+        ids = [vectors.point_id(r["doc"], r["n"], r["title"], r["builtin"]) for r in rows]
+        self.point_ids = base.point_ids + ids if base else ids
+        self.by_id = {pid: i for i, pid in enumerate(self.point_ids)}
+        self.builtins = {r["doc"] for r in rows if r["builtin"]}
+        if base:
+            self.builtins |= base.builtins
         self.lexical = LexicalIndex(rows, base.lexical if base else None)
         self.quality = np.zeros(len(rows), dtype=np.float32)
         self.comparison = np.zeros(len(rows), dtype=np.float32)
@@ -348,20 +352,49 @@ class Index:
                 return measured
         return {key for key in allowed if kinds & self.signals[key]}
 
-    def _ranking(self, q, proposal, candidates, explicit, suggested, baseline):
+    def _similarity(self, queries, allowed, extra):
+        if allowed == self.builtins:
+            scope = vectors.BUILTIN_SCOPE
+        elif allowed == self.documents.keys():
+            scope = None
+        else:
+            scope = vectors.where_docs(allowed)
+        scores = vectors.store().search(models.embed_queries(queries), scope, extra)
+        # Keep the existing row order for BM25, citation offsets and tie-breaking.
+        sims = np.full((len(self.rows), len(queries)), -1.0, dtype=np.float32)
+        indices = [
+            self.by_id[pid]
+            for pid in scores[0]
+            if pid in self.by_id and self.rows[self.by_id[pid]]["doc"] in allowed
+        ]
+        if not indices:
+            raise vectors.QdrantError("Обновите индекс Qdrant перезапуском PaperLens.")
+        for column, scores_for_query in enumerate(scores):
+            sims[indices, column] = [scores_for_query[self.point_ids[i]] for i in indices]
+        return sims, indices
+
+    def _ranking(self, q, proposal, candidates, explicit, suggested, baseline, allowed):
         advice = proposal.intent == "advice"
         queries = list(dict.fromkeys(t for t in (q, proposal.english, *proposal.queries) if t))
-        encoded = models.embed_queries(queries).T
-        sims = np.concatenate([block @ encoded for block in self.blocks])
-        raw = sims[:, 0]
-        sim = raw if len(queries) == 1 else np.maximum(raw, 0.45 * raw + 0.55 * sims[:, 1])
         if baseline:
-            return raw, sim, np.zeros_like(raw), raw, None
+            sims, indices = self._similarity([q], allowed, set())
+            raw = sims[:, 0]
+            return raw, raw, np.zeros_like(raw), raw, None, indices
         # The original wording and translation have priority over speculative expansions.
         core = terms_for(q + " " + proposal.english)
         extra = terms_for(" ".join(proposal.keywords)) - core
         lexical = self.lexical.score(core) + (0.44 if advice else 1.0) * self.lexical.score(extra)
         lex_scaled = lexical / max(float(lexical[candidates].max()), 5.0)
+        # Keep rare identifiers and every passage of explicitly named studies in the pool.
+        best = np.asarray(candidates)
+        if len(best) > vectors.NEIGHBORS:
+            best = best[np.argpartition(-lexical[best], vectors.NEIGHBORS)[: vectors.NEIGHBORS]]
+        seeds = {self.point_ids[i] for i in best if lexical[i] > 0}
+        for key in set(explicit) & allowed:
+            seeds.update(self.point_ids[i] for i in self.ranges[key])
+        sims, indices = self._similarity(queries, allowed, seeds)
+        raw = sims[:, 0]
+        sim = raw if len(queries) == 1 else np.maximum(raw, 0.45 * raw + 0.55 * sims[:, 1])
         if advice:
             sim = np.maximum(sim, 0.40 * sim + 0.60 * sims.max(axis=1))
         scores = 0.79 * sim + 0.21 * lex_scaled + self.quality
@@ -394,7 +427,7 @@ class Index:
             scores[positions] += bonus
         phrases = [kw.lower() for kw in proposal.keywords if " " in kw]
         if phrases:
-            for i in candidates:
+            for i in indices:
                 text = self.rows[i]["text"].lower()
                 n = sum(kw in text for kw in phrases)
                 scores[i] += (0.023 if advice else 0.046) * min(n, 3)
@@ -416,7 +449,7 @@ class Index:
             )
             if proposal.queries:
                 setup_scores += 0.22 * (sims[:, -1] - sim)
-        return raw, sim, lexical, scores, setup_scores
+        return raw, sim, lexical, scores, setup_scores, indices
 
     def catalogue(self, result, selected, size=62):
         """Shortlist related titles, including foundational papers with less similar snippets."""
@@ -461,7 +494,9 @@ class Index:
             return []
         named, suggested = targets(query, self.documents)
         suggested = list(set(suggested) | set(named))
-        raw, sim, lex, rank, _ = self._ranking(query, Plan(), positions, priority, suggested, False)
+        raw, sim, lex, rank, _, indices = self._ranking(
+            query, Plan(), positions, priority, suggested, False, eligible
+        )
         all_terms = concept(query)
         domain_terms = concept(domain)
         for key in eligible:
@@ -493,7 +528,7 @@ class Index:
                     if self.recipe[i] >= 0.66:
                         rank[i] += 0.085
         chosen, counts = [], Counter()
-        for i in sorted(positions, key=lambda x: -rank[x]):
+        for i in sorted(indices, key=lambda x: (-rank[x], x)):
             row = self.rows[i]
             key = row["doc"]
             if (key, row["n"]) in seen or counts[key] >= (3 if purpose else 2) or sim[i] < 0.30:
@@ -575,13 +610,13 @@ class Index:
             i for key, positions in self.ranges.items() if key in allowed for i in positions
         ]
         explicit = [d for d in named if d in allowed][:limit]
-        raw, sim, lexical, scores, setup = self._ranking(
-            q, proposal, candidates, explicit, suggested, baseline
+        raw, sim, lexical, scores, setup, indices = self._ranking(
+            q, proposal, candidates, explicit, suggested, baseline, allowed
         )
-        order = sorted(candidates, key=lambda i: -scores[i])
+        order = sorted(indices, key=lambda i: (-scores[i], i))
         chosen = []
         if advice:
-            setup_order = sorted(candidates, key=lambda i: -setup[i])
+            setup_order = sorted(indices, key=lambda i: (-setup[i], i))
             chosen = self._select_advice(order, setup_order, explicit, limit)
         elif compare:
             by_doc = [[i for i in order if self.rows[i]["doc"] == key] for key in explicit]
@@ -613,6 +648,8 @@ class Index:
             "sources": hits,
             "named": [self.documents[k]["short"] for k in explicit],
             "pool": len(candidates),
+            "vector_db": "Qdrant",
+            "candidate_count": len(indices),
             "documents": len(allowed),
             "english": proposal.english,
             "mode": proposal.intent,

@@ -12,7 +12,7 @@ import numpy as np
 from pypdf import PdfWriter
 
 import fetch_papers
-from paperlens import answers, documents, library, models, retrieval
+from paperlens import answers, documents, library, models, retrieval, vectors
 from paperlens.server import create_app
 
 
@@ -156,6 +156,8 @@ class LocalServerTests(unittest.TestCase):
         self.addCleanup(retrieval.invalidate)
         retrieval.invalidate()
         library.initialize()
+        self.db = self.enterContext(patch.object(vectors, "store")).return_value
+        self.db.status.return_value = {"engine": "Qdrant", "ready": True}
         self.client = create_app().test_client()
         self.headers = {"X-PaperLens": "1"}
         self.payload = "В демонстрации участвовало 14 команд.".encode()
@@ -180,7 +182,24 @@ class LocalServerTests(unittest.TestCase):
             self.client.delete("/api/files/" + key, headers=self.headers).status_code, 200
         )
         self.assertFalse(library.passages())
+        self.assertEqual([x.args for x in self.db.sync.call_args_list], [(key,), (key,)])
         self.assertEqual(self.client.get("/api/files/" + key).status_code, 404)
+
+    def test_unavailable_vector_service_rejects_mutations(self):
+        self.db.status.return_value = {"ready": False, "error": "Qdrant unavailable"}
+        response = self.upload()
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("Qdrant", response.json["error"])
+        self.assertEqual(library.listing(), [])
+        self.db.sync.assert_not_called()
+
+    def test_sync_interruption_keeps_the_recoverable_copy(self):
+        self.db.sync.side_effect = vectors.QdrantError("interrupted")
+        response = self.upload()
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("SQLite", response.json["error"])
+        self.assertEqual(len(library.listing()), 1)
+        self.assertEqual(len(library.passages()), 1)
 
     def test_embedding_failure_no_partial_upload(self):
         with patch.object(models, "embed", side_effect=models.ModelError("offline")):

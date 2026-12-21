@@ -1,4 +1,4 @@
-"""SQLite is both the document store and the persistent embedding cache."""
+"""Document store and recoverable embedding cache for the Qdrant collection."""
 
 import hashlib
 import json
@@ -150,7 +150,7 @@ def remove(key):
         return bool(changed.rowcount)
 
 
-def passages(*, builtin=None):
+def passages(*, builtin=None, with_vectors=False):
     """Read only the requested partition, in stable document and page order."""
     where = "d.stamp=?"
     params = [SIGNATURE]
@@ -160,7 +160,7 @@ def passages(*, builtin=None):
     with connection() as db:
         rows = db.execute(
             f"""
-        SELECT c.doc,c.n,c.page,c.text,c.vector,d.short,d.title,d.arxiv,d.terms,
+        SELECT c.doc,c.n,c.page,c.text,{"c.vector," if with_vectors else ""}d.short,d.title,d.arxiv,d.terms,
                d.filename,d.year,d.authors,d.builtin,d.topic
         FROM chunks c JOIN docs d ON c.doc=d.key WHERE {where} ORDER BY d.rowid,c.n
         """,

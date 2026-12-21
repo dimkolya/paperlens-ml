@@ -18,6 +18,7 @@ from paperlens import (
     models,
     planner,
     retrieval,
+    vectors,
 )
 from paperlens.server import create_app
 from paperlens.settings import CATALOG
@@ -39,6 +40,14 @@ def row(name, n=1, text="Here we evaluate training setups.", key=None, identifie
         "year": 2023,
         "vector": np.asarray([0.8, 0.6], dtype="<f4").tobytes(),
     }
+
+
+def mock_qdrant(rows):
+    # All rows in these lexical/selection tests use the same normalized embedding.
+    mock = Mock()
+    ids = [vectors.point_id(r["doc"], r["n"], r["title"], r["builtin"]) for r in rows]
+    mock.search.side_effect = lambda v, scope, extra: [dict.fromkeys(ids, 1.0) for _ in v]
+    return patch.object(vectors, "store", return_value=mock)
 
 
 class PlanTests(unittest.TestCase):
@@ -98,6 +107,7 @@ class PlanTests(unittest.TestCase):
         idx = retrieval.Index(rows)
         proposal = planner.Plan("advice", "training", queries=("comparisons", "setup"))
         with (
+            mock_qdrant(rows),
             patch.object(retrieval, "plan", return_value=proposal),
             patch.object(
                 models, "embed_queries", side_effect=lambda q: np.array([[0.8, 0.6]] * len(q))
@@ -176,6 +186,7 @@ class AutomaticSearchTests(unittest.TestCase):
     def test_independent_question_drops_old_context(self):
         idx = retrieval.Index([row("Old"), row("New")])
         with (
+            mock_qdrant(idx.rows),
             patch.object(
                 models,
                 "generate",

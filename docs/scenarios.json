@@ -3,6 +3,9 @@
   "model": "gemma4:12b",
   "reranker": "gemma4:12b",
   "embedding": "embeddinggemma:300m",
+  "vector_db": "Qdrant 1.21.0",
+  "neighbors": 512,
+  "hnsw_ef": 2048,
   "all_locators_valid": true,
   "examples": [
     {
@@ -57,7 +60,7 @@
       "anchors": true,
       "distinct_papers": 3,
       "candidates": 24,
-      "total_ms": 11350
+      "total_ms": 11045
     },
     {
       "question": "а если это обучение DiT с нуля на ImageNet?",
@@ -112,7 +115,7 @@
       "anchors": true,
       "distinct_papers": 2,
       "candidates": 20,
-      "total_ms": 11835
+      "total_ms": 11390
     },
     {
       "question": "а если это текстовая диффузия?",
@@ -153,7 +156,7 @@
       "anchors": true,
       "distinct_papers": 2,
       "candidates": 20,
-      "total_ms": 9977
+      "total_ms": 9644
     },
     {
       "question": "а если у меня 12 ГБ?",
@@ -177,7 +180,7 @@
       "anchors": true,
       "distinct_papers": 0,
       "candidates": 21,
-      "total_ms": 7093
+      "total_ms": 6687
     },
     {
       "question": "какой оптимизатор лучше взять для дообучения SDXL через LoRA на одной видеокарте?",
@@ -210,7 +213,7 @@
       "anchors": true,
       "distinct_papers": 1,
       "candidates": 21,
-      "total_ms": 12018
+      "total_ms": 11804
     },
     {
       "question": "Хочу генерировать картинки в SDXL за 4 шага. Что выбрать?",
@@ -257,7 +260,7 @@
       "anchors": true,
       "distinct_papers": 1,
       "candidates": 20,
-      "total_ms": 11183
+      "total_ms": 10716
     },
     {
       "question": "Как поэкономнее дообучить LLM, если очень мало видеопамяти?",
@@ -297,7 +300,7 @@
       "anchors": true,
       "distinct_papers": 2,
       "candidates": 22,
-      "total_ms": 11402
+      "total_ms": 10982
     },
     {
       "question": "Как лучше искать по моей базе документов для RAG, если там куча артикулов?",
@@ -344,7 +347,7 @@
       "anchors": true,
       "distinct_papers": 3,
       "candidates": 21,
-      "total_ms": 11053
+      "total_ms": 10640
     },
     {
       "question": "Что лучше для предсказания оттока на небольшой таблице с категориями, нейронная сеть или бустинг?",
@@ -377,7 +380,7 @@
       "anchors": true,
       "distinct_papers": 1,
       "candidates": 21,
-      "total_ms": 10384
+      "total_ms": 9981
     },
     {
       "question": "Стоит ли взять Muon вместо AdamW для обучения генератора изображений?",
@@ -410,7 +413,7 @@
       "anchors": true,
       "distinct_papers": 1,
       "candidates": 22,
-      "total_ms": 10946
+      "total_ms": 10550
     },
     {
       "question": "Каким шампунем лучше мыть кота?",
@@ -429,7 +432,7 @@
       "anchors": true,
       "distinct_papers": 0,
       "candidates": 15,
-      "total_ms": 287
+      "total_ms": 163
     }
   ]
 }

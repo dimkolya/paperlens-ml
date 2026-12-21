@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from statistics import median
 
-from paperlens import answers, library, retrieval
+from paperlens import answers, library, models, qdrant, retrieval, vectors
 from paperlens.settings import CATALOG, CHAT, DATA, EMBED, ROOT
 
 
@@ -81,6 +81,9 @@ def evaluate():
         "pages": sum(d["pages"] for d in docs),
         "chunks": sum(d["pieces"] for d in docs),
         "embedding": EMBED,
+        "vector_db": f"Qdrant {qdrant.VERSION}",
+        "neighbors": vectors.NEIGHBORS,
+        "hnsw_ef": vectors.HNSW_EF,
         "generator": CHAT,
         "reranker": CHAT,
         "k": retrieval.TOP_K,
@@ -101,6 +104,62 @@ def evaluate():
         "median_positive_ms": median(r["total_ms"] for r in pos),
     }
     return {"summary": summary, "cases": results}
+
+
+def vector_recall():
+    """Compare Qdrant's normal search with exact cosine search over the same built-in points."""
+    library.initialize()
+    docs = [d for d in library.listing() if d["builtin"]]
+    if {d["key"] for d in docs} != {p["sha256"] for p in CATALOG}:
+        raise SystemExit("Для теста нужна полная коллекция. Запустите Setup.cmd.")
+    db = vectors.store()
+    questions = json.loads((ROOT / "tests/questions.json").read_text(encoding="utf-8"))
+    results = []
+    k = retrieval.TOP_K
+    limit = vectors.NEIGHBORS
+    scope = vectors.BUILTIN_SCOPE
+    for question, expected in questions:
+        if not expected:
+            continue
+        vector = models.embed_query(question)
+        normal = db.search([vector], scope, set())[0]
+        exact = db.request(
+            "POST",
+            "/points/query",
+            {
+                "query": vector.tolist(),
+                "filter": scope,
+                "limit": limit,
+                "params": {"exact": True},
+                "with_payload": False,
+                "with_vector": False,
+            },
+        )["points"]
+        if len(normal) != limit or len(exact) != limit:
+            raise RuntimeError("Неполная выдача Qdrant.")
+        approximate = sorted(normal, key=normal.get, reverse=True)
+        reference = [p["id"] for p in exact]
+        results.append(
+            {
+                "question": question,
+                "matches_at_k": len(set(approximate[:k]) & set(reference[:k])),
+                "matches_at_limit": len(set(approximate) & set(reference)),
+            }
+        )
+    return {
+        "summary": {
+            "vector_db": f"Qdrant {qdrant.VERSION}",
+            "embedding": EMBED,
+            "builtin_points": sum(d["pieces"] for d in docs),
+            "questions": len(results),
+            "k": k,
+            "limit": limit,
+            "hnsw_ef": vectors.HNSW_EF,
+            "matches_at_k": sum(r["matches_at_k"] for r in results),
+            "matches_at_limit": sum(r["matches_at_limit"] for r in results),
+        },
+        "cases": results,
+    }
 
 
 def scenarios():
@@ -149,6 +208,9 @@ def scenarios():
         "model": CHAT,
         "reranker": CHAT,
         "embedding": EMBED,
+        "vector_db": f"Qdrant {qdrant.VERSION}",
+        "neighbors": vectors.NEIGHBORS,
+        "hnsw_ef": vectors.HNSW_EF,
         "all_locators_valid": all(r["anchors"] for r in results),
         "examples": results,
     }
@@ -156,15 +218,22 @@ def scenarios():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--out", type=Path, default=DATA / "evaluation.json")
-    parser.add_argument(
+    parser.add_argument("--out", type=Path)
+    reports = parser.add_mutually_exclusive_group()
+    reports.add_argument(
         "--scenarios", action="store_true", help="Run the separate advice examples."
     )
+    reports.add_argument(
+        "--vectors", action="store_true", help="Compare Qdrant retrieval with exact search."
+    )
     args = parser.parse_args()
-    output = args.out
-    if args.scenarios and output == DATA / "evaluation.json":
-        output = DATA / "scenarios.json"
-    data = scenarios() if args.scenarios else evaluate()
+    report, name = evaluate, "evaluation"
+    if args.scenarios:
+        report, name = scenarios, "scenarios"
+    elif args.vectors:
+        report, name = vector_recall, "vectors"
+    output = args.out or DATA / f"{name}.json"
+    data = report()
     print(
         json.dumps(
             data.get("summary", {"examples": len(data.get("examples", []))}),

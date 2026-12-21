@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" xml:lang="ru" viewBox="0 0 1224 456"
     role="img" aria-labelledby="graph-title graph-desc" font-family="Segoe UI, Arial, sans-serif">
   <title id="graph-title">Граф состояний PaperLens</title>
-  <desc id="graph-desc">Вопрос, гибридный поиск, ранжирование, черновик, проверка и ответ.
+  <desc id="graph-desc">Вопрос, поиск в Qdrant и по BM25, ранжирование, черновик, проверка и ответ.
     При неполных данных поиск уточняется. Если источники не подходят или проверка не пройдена,
     запрос исправляется. До трёх проходов, затем ответ с цитатами или отказ.</desc>
   <defs>
@@ -47,7 +47,7 @@
     <g data-node="search" data-narrow="143 68 144" transform="translate(196 213)">
       <rect width="164" height="72" rx="10" fill="#ffffff" stroke="#93a5c1" stroke-width="1.7"/>
       <text x="82" y="33" font-weight="700" font-size="19" fill="#15233e">Поиск</text>
-      <text x="82" y="55" font-size="15" fill="#435676">векторы и BM25</text>
+      <text x="82" y="55" font-size="15" fill="#435676">Qdrant и BM25</text>
     </g>
     <g data-node="rank" data-narrow="132 170 166" transform="translate(415 213)">
       <rect width="205" height="72" rx="10" fill="#ffffff" stroke="#93a5c1" stroke-width="1.7"/>
