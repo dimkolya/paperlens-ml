@@ -8,7 +8,7 @@ from pathlib import Path
 from defusedxml.ElementTree import fromstring
 from pypdf import PdfReader
 
-from .settings import MAX_BYTES, MAX_CHUNKS, MAX_PAGES
+from .settings import ARTICLE_BYTES, MAX_BYTES, MAX_CHUNKS, MAX_PAGES
 
 EXTS = {".pdf", ".docx", ".txt", ".md"}
 WIDTH = 1100
@@ -20,6 +20,9 @@ class DocumentError(ValueError):
 
 
 def clean(text):
+    # Some PDF fonts expose surrogate code units in place of unsupported characters.
+    if re.search(r"[\ud800-\udfff]", text):
+        text = text.encode("utf-16-le", "surrogatepass").decode("utf-16-le", "replace")
     text = unicodedata.normalize("NFKC", text).replace("\u00ad", "").replace("\0", "")
     text = re.sub(r"(?m)^\s*arXiv:\d{4}\.\d{4,5}.*$", "", text)
     text = re.sub(r"(?<=\w)-[ \t]*\r?\n[ \t]*(?=[a-zа-яё])", "", text)
@@ -77,8 +80,9 @@ def parse(data: bytes, filename: str, *, article=False):
     suffix = Path(filename).suffix.lower()
     if suffix not in EXTS:
         raise DocumentError("Выберите PDF, DOCX, TXT или MD.")
-    if not data or len(data) > MAX_BYTES:
-        raise DocumentError("Выберите непустой файл размером до 45 МиБ.")
+    limit = ARTICLE_BYTES if article else MAX_BYTES
+    if not data or len(data) > limit:
+        raise DocumentError(f"Выберите непустой файл размером до {limit // 2**20} МиБ.")
     sections, count = [], 0
     try:
         for count, page in enumerate(pages(data, suffix), start=1):

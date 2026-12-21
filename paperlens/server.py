@@ -6,7 +6,7 @@ import threading
 from flask import Flask, Response, jsonify, request, send_file, send_from_directory
 from werkzeug.exceptions import HTTPException
 
-from . import answers, library, models, retrieval
+from . import answers, arxiv, library, models, retrieval
 from .documents import DocumentError
 from .settings import MAX_BYTES, ROOT
 
@@ -19,6 +19,7 @@ def create_app():
     app.config.update(MAX_CONTENT_LENGTH=MAX_BYTES+1024*1024,
                       TRUSTED_HOSTS=["127.0.0.1", "localhost"])
     app.json.ensure_ascii = False
+    stages = {}
 
     @app.before_request
     def origin_check():
@@ -104,6 +105,20 @@ def create_app():
         finally:
             MODEL_LOCK.release()
 
+    @app.post("/api/arxiv")
+    def add_arxiv():
+        data = request.get_json()
+        ref = arxiv.identifier(data.get("reference") if isinstance(data, dict) else None)
+        if not MODEL_LOCK.acquire(False):
+            return jsonify(error="Дождитесь окончания обработки."), 409
+        try:
+            key, created = arxiv.import_paper(ref)
+            if created:
+                retrieval.invalidate()
+            return jsonify(key=key, created=created, docs=library.listing())
+        finally:
+            MODEL_LOCK.release()
+
     @app.delete("/api/files/<key>")
     def delete(key):
         if not MODEL_LOCK.acquire(False):
@@ -116,21 +131,38 @@ def create_app():
         finally:
             MODEL_LOCK.release()
 
+    @app.post("/api/unload")
+    def unload():
+        if not MODEL_LOCK.acquire(False):
+            return jsonify(error="Дождитесь окончания обработки."), 409
+        try:
+            return jsonify(stopped=models.unload())
+        finally:
+            MODEL_LOCK.release()
+
+    @app.get("/api/progress/<ticket>")
+    def progress(ticket):
+        return jsonify(step=stages.get(ticket, ""))
+
     @app.post("/api/ask")
     def ask():
         body = request.get_json()
         if not isinstance(body, dict) or not isinstance(body.get("question"), str):
             raise ValueError("Введите текст вопроса.")
-        selected = body.get("selected")
-        if selected is not None:
-            if not isinstance(selected, list) or not all(isinstance(s, str) for s in selected):
-                raise ValueError("Укажите документы из библиотеки.")
-            selected = set(selected)
+        ticket = body.get("ticket", "")
+        if not isinstance(ticket, str) or not re.fullmatch(r"[a-z0-9-]{0,64}", ticket):
+            raise ValueError("Некорректный идентификатор запроса.")
         if not MODEL_LOCK.acquire(False):
             return jsonify(error="Уже выполняется другой запрос. Подождите немного."), 409
         try:
-            return jsonify(answers.respond(body["question"], selected))
+            def report(step):
+                if ticket:
+                    stages[ticket] = step
+
+            return jsonify(answers.respond(body["question"], previous=body.get("previous", ""),
+                                           progress=report, hint=body.get("hint", "")))
         finally:
+            stages.pop(ticket, None)
             MODEL_LOCK.release()
 
     return app

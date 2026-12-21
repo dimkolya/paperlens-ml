@@ -58,6 +58,7 @@ def main():
     parser = argparse.ArgumentParser(description="PaperLens")
     parser.add_argument("--prepare", action="store_true", help="Download missing models and papers.")
     parser.add_argument("--no-browser", action="store_true")
+    parser.add_argument("--quick", action="store_true", help="Prepare just the starter collection.")
     parser.add_argument("--check", action="store_true", help="Check local models and index only.")
     args = parser.parse_args()
     if not args.prepare and not args.check and already_running():
@@ -68,12 +69,26 @@ def main():
     ensure_models(args.prepare)
     if args.prepare:
         import fetch_papers
-        fetch_papers.download()
+        library.initialize()
+        cached = {doc["key"] for doc in library.listing() if doc["builtin"]}
+
+        def index_ready(meta, path):
+            if meta["sha256"] not in cached:
+                print("Индексирую", meta["short"], flush=True)
+                library.index_document(path.read_bytes(), path.name, meta)
+                cached.add(meta["sha256"])
+
+        failed = fetch_papers.download(quick=args.quick, on_ready=index_ready)
+        if failed:
+            print("Доступна частичная библиотека. Повторите Setup.cmd для недостающих статей.")
+        if not cached:
+            raise RuntimeError("Статьи недоступны. Проверьте подключение и повторите Setup.cmd.")
     library.bootstrap()
     docs = library.listing()
     if sum(d["builtin"] for d in docs) != len(CATALOG):
         print("Коллекция arXiv неполная. Для её загрузки запустите Setup.cmd.")
     if docs:
+        print("Подготовка поиска по локальным фрагментам…", flush=True)
         retrieval.current_index()
     if args.prepare or args.check:
         print("Модели и локальный индекс проверены.")

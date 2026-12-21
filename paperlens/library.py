@@ -74,7 +74,7 @@ def index_document(data, filename, meta=None, progress=None):
         short = doc.get("short", title[:50])
         arxiv = f"{doc['id']}v{doc['version']}" if meta else None
         values = (key, short, title, filename, arxiv, doc.get("authors"), doc.get("year"),
-                  doc.get("topic", "Мои файлы"), pages, len(chunks), int(bool(meta)),
+                  doc.get("topic", "Мои файлы"), pages, len(chunks), int(bool(meta) and not doc.get("personal")),
                   json.dumps(doc.get("terms", []), ensure_ascii=False), SIGNATURE, data)
         rows = []
         prefix = f"{short}. {title}\n" if meta else f"{title}\n"
@@ -102,22 +102,37 @@ def passages(selected=None):
     with connection() as db:
         rows = db.execute("""
         SELECT c.doc,c.n,c.page,c.text,c.vector,d.short,d.title,d.arxiv,d.terms,
-               d.filename,d.year,d.authors,d.builtin
+               d.filename,d.year,d.authors,d.builtin,d.topic
         FROM chunks c JOIN docs d ON c.doc=d.key WHERE d.stamp=? ORDER BY d.rowid,c.n
         """, (SIGNATURE,))
         return [dict(row) for row in rows if selected is None or row["doc"] in selected]
 
 
+def sync_metadata():
+    """Update catalogue topics and aliases without touching uploads or embeddings."""
+    with connection() as conn:
+        old = {r["key"]: (r["topic"], r["terms"]) for r in conn.execute(
+            "SELECT key,topic,terms FROM docs WHERE builtin=1")}
+        for item in CATALOG:
+            key = item["sha256"]
+            fields = (item["topic"], json.dumps(item.get("terms", []), ensure_ascii=False))
+            if key in old and fields != old[key]:
+                conn.execute("UPDATE docs SET topic=?,terms=? WHERE key=? AND builtin=1",
+                             (*fields, key))
+
+
 def bootstrap(log=print):
     initialize()
+    sync_metadata()
     known = {doc["key"] for doc in listing() if doc["builtin"]}
+    missing = 0
     for m in CATALOG:
         if m["sha256"] in known:
             continue
         name = f"{m['id']}v{m['version']}.pdf"
         path = DATA / "papers" / name
         if not path.is_file():
-            log(f"Нет {name}. Для полной коллекции запустите fetch_papers.py")
+            missing += 1
             continue
         data = path.read_bytes()
         if hashlib.sha256(data).hexdigest() != m["sha256"]:
@@ -126,6 +141,8 @@ def bootstrap(log=print):
         log(f"Чтение и индексация: {m['short']} …")
         index_document(data, name, m)
         log(f"  {m['short']} готово за {time.monotonic()-started:.1f} с")
+    if missing:
+        log(f"Отсутствует статей из каталога: {missing}. Для полной коллекции запустите Setup.cmd.")
     with connection() as db:
         stale = db.execute("SELECT filename,original FROM docs WHERE stamp<>? AND builtin=0",
                            (SIGNATURE,)).fetchall()

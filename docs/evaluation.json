@@ -1,20 +1,21 @@
 {
   "summary": {
-    "documents": 12,
-    "pages": 278,
-    "chunks": 1106,
+    "documents": 526,
+    "pages": 12116,
+    "chunks": 46560,
     "embedding": "qwen3-embedding:0.6b",
-    "generator": "qwen3:8b",
+    "generator": "gemma4:12b",
     "k": 7,
-    "positives": 14,
-    "vector_hits": 10,
-    "hybrid_hits": 14,
-    "answers": 14,
-    "negatives": 3,
-    "abstentions": 3,
-    "citations": 21,
+    "positives": 24,
+    "vector_hits": 8,
+    "hybrid_hits": 23,
+    "answers": 24,
+    "expected_citations": 22,
+    "negatives": 5,
+    "abstentions": 5,
+    "citations": 40,
     "all_locators_valid": true,
-    "median_positive_ms": 1543.5
+    "median_positive_ms": 2541.0
   },
   "cases": [
     {
@@ -26,6 +27,7 @@
       },
       "vector": false,
       "hybrid": true,
+      "cited_expected": true,
       "accepted": true,
       "reason": null,
       "anchors": true,
@@ -36,9 +38,9 @@
         ]
       ],
       "answer": [
-        "В базовом Transformer использовалось 8 голов внимания."
+        "В работе используется 8 параллельных слоев внимания или голов."
       ],
-      "total_ms": 1269
+      "total_ms": 2179
     },
     {
       "question": "Какие две задачи использовали для предобучения BERT?",
@@ -50,6 +52,7 @@
       },
       "vector": false,
       "hybrid": true,
+      "cited_expected": true,
       "accepted": true,
       "reason": null,
       "anchors": true,
@@ -57,12 +60,17 @@
         [
           "BERT",
           2
+        ],
+        [
+          "BERT",
+          4
         ]
       ],
       "answer": [
-        "Для предобучения BERT использовали две задачи: masked language model и next sentence prediction."
+        "Для предобучения BERT используются задачи маскированного языкового моделирования и предсказания следующего предложения.",
+        "Задача маскированного языкового моделирования подразумевает предсказание исходного токена с использованием функции потерь перекрестной энтропии."
       ],
-      "total_ms": 1389
+      "total_ms": 2726
     },
     {
       "question": "В чём отличие RAG-Sequence от RAG-Token?",
@@ -73,6 +81,7 @@
       },
       "vector": true,
       "hybrid": true,
+      "cited_expected": true,
       "accepted": true,
       "reason": null,
       "anchors": true,
@@ -80,12 +89,17 @@
         [
           "RAG",
           3
+        ],
+        [
+          "RAG",
+          3
         ]
       ],
       "answer": [
-        "RAG-Sequence использует один документ для генерации всего ответа, а RAG-Token использует разные документы для каждого токена."
+        "Модель RAG-Sequence использует один и тот же документ для предсказания каждого целевого токена.",
+        "Модель RAG-Token может предсказывать каждый целевой токен на основе разного документа."
       ],
-      "total_ms": 1522
+      "total_ms": 2814
     },
     {
       "question": "Какие веса остаются замороженными в LoRA?",
@@ -95,8 +109,9 @@
           4
         ]
       },
-      "vector": true,
+      "vector": false,
       "hybrid": true,
+      "cited_expected": true,
       "accepted": true,
       "reason": null,
       "anchors": true,
@@ -107,14 +122,14 @@
         ],
         [
           "LoRA",
-          2
+          5
         ]
       ],
       "answer": [
-        "В LoRA заморожены предобученные веса модели.",
-        "Заморожены веса, которые не подвергаются оптимизации."
+        "Замораживаются веса предобученной модели.",
+        "В рамках исследования модули MLP остаются замороженными и не обучаются в задачах последующего применения."
       ],
-      "total_ms": 1524
+      "total_ms": 2486
     },
     {
       "question": "Какое квантование базовой модели используется в QLoRA?",
@@ -126,6 +141,7 @@
       },
       "vector": true,
       "hybrid": true,
+      "cited_expected": true,
       "accepted": true,
       "reason": null,
       "anchors": true,
@@ -133,12 +149,17 @@
         [
           "QLoRA",
           1
+        ],
+        [
+          "QLoRA",
+          4
         ]
       ],
       "answer": [
-        "В QLoRA используется 4-битное квантование базовой модели."
+        "В QLoRA используется 4-битное квантование типа NormalFloat (NF4).",
+        "Метод включает использование 4-битного квантования NormalFloat (NF4) и двойного квантования."
       ],
-      "total_ms": 1375
+      "total_ms": 2736
     },
     {
       "question": "Зачем нужны остаточные связи в ResNet?",
@@ -151,6 +172,7 @@
       },
       "vector": true,
       "hybrid": true,
+      "cited_expected": true,
       "accepted": true,
       "reason": null,
       "anchors": true,
@@ -161,14 +183,14 @@
         ],
         [
           "ResNet",
-          3
+          2
         ]
       ],
       "answer": [
-        "Остаточные связи нужны для того, чтобы упростить оптимизацию сети, позволяя обучать residual mapping вместо прямого подбора сложной функции.",
-        "Остаточные связи не добавляют дополнительных параметров или сложности, что позволяет сравнивать plain и residual сети на равных условиях."
+        "Остаточные связи вводятся для решения проблемы деградации при увеличении глубины сети.",
+        "Оптимизировать остаточное отображение проще, чем оптимизировать исходное отображение без ссылок."
       ],
-      "total_ms": 1936
+      "total_ms": 2519
     },
     {
       "question": "Как ViT превращает изображение в последовательность?",
@@ -180,6 +202,7 @@
       },
       "vector": true,
       "hybrid": true,
+      "cited_expected": true,
       "accepted": true,
       "reason": null,
       "anchors": true,
@@ -194,10 +217,10 @@
         ]
       ],
       "answer": [
-        "ViT преобразует изображение в последовательность, разделяя его на фрагменты (patches) и преобразуя каждый из них в вектор.",
-        "Далее к каждому вектору добавляется позиционное вложение, и полученная последовательность векторов подается на вход стандартного Transformer-энкодера."
+        "Изображение преобразуется в последовательность путем разделения его на плоские 2D-патчи.",
+        "Эти патчи затем отображаются в пространство размерности D с помощью обучаемой линейной проекции."
       ],
-      "total_ms": 2062
+      "total_ms": 2750
     },
     {
       "question": "Сколько пар изображение-текст использовали для обучения CLIP?",
@@ -208,8 +231,9 @@
           3
         ]
       },
-      "vector": true,
+      "vector": false,
       "hybrid": true,
+      "cited_expected": true,
       "accepted": true,
       "reason": null,
       "anchors": true,
@@ -220,9 +244,9 @@
         ]
       ],
       "answer": [
-        "400 миллионов пар изображение-текст использовали для обучения CLIP."
+        "Для обучения CLIP был создан новый набор данных из 400 миллионов пар изображение-текст."
       ],
-      "total_ms": 1485
+      "total_ms": 2264
     },
     {
       "question": "Что определяет дискриминатор в GAN?",
@@ -232,26 +256,27 @@
           2
         ]
       },
-      "vector": true,
+      "vector": false,
       "hybrid": true,
+      "cited_expected": true,
       "accepted": true,
       "reason": null,
       "anchors": true,
       "cited": [
         [
           "GAN",
-          4
+          1
         ],
         [
           "GAN",
-          4
+          1
         ]
       ],
       "answer": [
-        "Дискриминатор определяет вероятность того, что данные пришли из реального распределения pdata, а не из синтетического распределения pg.",
-        "Дискриминатор максимизирует логарифмическую вероятность для оценки условной вероятности P(Y = y|x), где Y указывает, пришла ли x из pdata или из pg."
+        "Дискриминатор оценивает вероятность того, что образец поступил из обучающих данных, а не из генеративной модели",
+        "Дискриминативная модель обучается определять, является ли образец из распределения модели или из распределения данных"
       ],
-      "total_ms": 1981
+      "total_ms": 2606
     },
     {
       "question": "Какой шум добавляют на прямом шаге в DDPM?",
@@ -262,6 +287,7 @@
       },
       "vector": true,
       "hybrid": true,
+      "cited_expected": true,
       "accepted": true,
       "reason": null,
       "anchors": true,
@@ -272,9 +298,9 @@
         ]
       ],
       "answer": [
-        "На прямом шаге в DDPM добавляется гауссовский шум, который постепенно увеличивается согласно расписанию дисперсий βt."
+        "На прямом шаге добавляется небольшое количество гауссовского шума согласно расписанию дисперсии"
       ],
-      "total_ms": 1563
+      "total_ms": 2302
     },
     {
       "question": "Где работает диффузия в LDM?",
@@ -286,8 +312,9 @@
           4
         ]
       },
-      "vector": true,
+      "vector": false,
       "hybrid": true,
+      "cited_expected": true,
       "accepted": true,
       "reason": null,
       "anchors": true,
@@ -295,12 +322,17 @@
         [
           "LDM",
           1
+        ],
+        [
+          "LDM",
+          2
         ]
       ],
       "answer": [
-        "Диффузия в LDM работает в латентном пространстве мощных предобученных автоэнкодеров."
+        "Диффузионные модели работают в латентном пространстве мощных предварительно обученных автокодировщиков.",
+        "Обучение диффузионных моделей происходит в изученном латентном пространстве, которое обладает лучшими свойствами масштабирования относительно пространственной размерности."
       ],
-      "total_ms": 1392
+      "total_ms": 2640
     },
     {
       "question": "Почему оценки моментов в Adam смещены к нулю?",
@@ -309,8 +341,9 @@
           2
         ]
       },
-      "vector": true,
+      "vector": false,
       "hybrid": true,
+      "cited_expected": true,
       "accepted": true,
       "reason": null,
       "anchors": true,
@@ -325,10 +358,10 @@
         ]
       ],
       "answer": [
-        "Моменты инициализируются как нули, что приводит к смещению оценок к нулю, особенно на начальных этапах обучения.",
-        "Смещение вызвано инициализацией среднего и второго момента как нулей, что влияет на оценку второго момента."
+        "Оценки моментов смещены к нулю из-за инициализации экспоненциальных скользящих средних векторами из нулей.",
+        "Смещение к нулю вызвано инициализацией бегущего среднего нулевыми значениями."
       ],
-      "total_ms": 1979
+      "total_ms": 2549
     },
     {
       "question": "Чем QLoRA отличается от LoRA в работе с весами модели?",
@@ -342,6 +375,7 @@
       },
       "vector": false,
       "hybrid": true,
+      "cited_expected": true,
       "accepted": true,
       "reason": null,
       "anchors": true,
@@ -356,10 +390,10 @@
         ]
       ],
       "answer": [
-        "LoRA фиксирует веса предобученной модели и вставляет обучаемые матрицы разложения ранга в каждый слой архитектуры Transformer.",
-        "QLoRA работает с 4-битными весами модели, используя Low Rank Adapters для обучения."
+        "LoRA замораживает веса предобученной модели и внедряет обучаемые матрицы низкорангового разложения в каждый слой архитектуры трансформер",
+        "QLoRA распространяет градиенты через замороженную 4-битную квантованную предобученную языковую модель в адаптеры низкого ранга LoRA"
       ],
-      "total_ms": 1947
+      "total_ms": 3519
     },
     {
       "question": "Как ViT и Transformer представляют входные данные?",
@@ -373,14 +407,15 @@
         ]
       },
       "vector": false,
-      "hybrid": true,
+      "hybrid": false,
+      "cited_expected": false,
       "accepted": true,
       "reason": null,
       "anchors": true,
       "cited": [
         [
           "Transformer",
-          3
+          5
         ],
         [
           "ViT",
@@ -388,46 +423,344 @@
         ]
       ],
       "answer": [
-        "Transformer использует слои векторного представления размером 512, чтобы представлять входные данные.",
-        "ViT преобразует изображение в последовательность плоских фрагментов, которые затем проецируются в пространство размерности D."
+        "Transformer использует обучаемые вложения для преобразования входных и выходных токенов в векторы размерности dmodel",
+        "ViT преобразует изображение в последовательность плоских двумерных фрагментов для подачи на вход трансформера."
       ],
-      "total_ms": 1851
+      "total_ms": 3123
+    },
+    {
+      "question": "Сколько оптимизаторов сравнили в работе arXiv:2609.23055?",
+      "expected": {
+        "Diffusion Optimizers": [
+          1,
+          2,
+          9
+        ]
+      },
+      "vector": false,
+      "hybrid": true,
+      "cited_expected": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "Diffusion Optimizers",
+          1
+        ]
+      ],
+      "answer": [
+        "В работе сравнивают семь оптимизаторов"
+      ],
+      "total_ms": 1951
+    },
+    {
+      "question": "Какой оптимизатор использовали для обучения всех моделей в DiT?",
+      "expected": {
+        "DiT": [
+          5
+        ]
+      },
+      "vector": false,
+      "hybrid": true,
+      "cited_expected": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "DiT",
+          5
+        ]
+      ],
+      "answer": [
+        "Все модели обучаются с использованием оптимизатора AdamW."
+      ],
+      "total_ms": 2103
+    },
+    {
+      "question": "Какую постоянную скорость обучения и размер батча использовали в DiT?",
+      "expected": {
+        "DiT": [
+          6,
+          13
+        ]
+      },
+      "vector": false,
+      "hybrid": true,
+      "cited_expected": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "DiT",
+          6
+        ]
+      ],
+      "answer": [
+        "Использовалась постоянная скорость обучения 1e-4 и размер батча 256."
+      ],
+      "total_ms": 2442
+    },
+    {
+      "question": "Какие методы снизили итоговую функцию потерь в задаче восстановления траекторий в arXiv:2510.19376?",
+      "expected": {
+        "Flow Optimizers": [
+          1
+        ]
+      },
+      "vector": false,
+      "hybrid": true,
+      "cited_expected": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "Flow Optimizers",
+          1
+        ],
+        [
+          "Flow Optimizers",
+          3
+        ]
+      ],
+      "answer": [
+        "Методы Muon и SOAP показали высокую эффективность, обеспечив итоговую функцию потерь на 18% ниже, чем у AdamW.",
+        "Добавление разминки (warmup) и отсечения градиентов (gradient clipping) привело к незначительному снижению функции потерь."
+      ],
+      "total_ms": 2803
+    },
+    {
+      "question": "С чем связывает персонализируемый объект DreamBooth?",
+      "expected": {
+        "DreamBooth": [
+          1
+        ]
+      },
+      "vector": false,
+      "hybrid": true,
+      "cited_expected": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "DreamBooth",
+          2
+        ],
+        [
+          "DreamBooth",
+          1
+        ]
+      ],
+      "answer": [
+        "Персонализируемый объект связывается с редким идентификатором токена.",
+        "Модель обучается связывать уникальный идентификатор с конкретным объектом."
+      ],
+      "total_ms": 2533
+    },
+    {
+      "question": "Что генерирует HyDE перед векторным поиском?",
+      "expected": {
+        "HyDE": [
+          1
+        ]
+      },
+      "vector": false,
+      "hybrid": true,
+      "cited_expected": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "HyDE",
+          1
+        ],
+        [
+          "HyDE",
+          2
+        ]
+      ],
+      "answer": [
+        "HyDE использует языковую модель для генерации гипотетического документа на основе запроса.",
+        "Модель получает инструкцию написать документ, который отвечает на вопрос."
+      ],
+      "total_ms": 2381
+    },
+    {
+      "question": "Сколько наборов данных собрали в первой статье BEIR?",
+      "expected": {
+        "BEIR": [
+          1
+        ]
+      },
+      "vector": false,
+      "hybrid": true,
+      "cited_expected": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "BEIR",
+          1
+        ]
+      ],
+      "answer": [
+        "В бенчмарке BEIR используется 18 наборов данных из различных задач и областей текстового поиска."
+      ],
+      "total_ms": 2247
+    },
+    {
+      "question": "Как FlashAttention сокращает обращения к памяти GPU?",
+      "expected": {
+        "FlashAttention": [
+          1,
+          2
+        ]
+      },
+      "vector": true,
+      "hybrid": true,
+      "cited_expected": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "FlashAttention",
+          1
+        ],
+        [
+          "FlashAttention",
+          2
+        ]
+      ],
+      "answer": [
+        "Алгоритм использует тайлинг для уменьшения количества операций чтения и записи между высокоскоростной памятью HBM и встроенной памятью SRAM.",
+        "Использование тайлинга предотвращает материализацию большой матрицы внимания в медленной памяти HBM, исключая необходимость чтения и записи этой матрицы в память GPU."
+      ],
+      "total_ms": 2952
+    },
+    {
+      "question": "Что квантуют в 8-bit Optimizers для экономии памяти?",
+      "expected": {
+        "8-bit Optimizers": [
+          1
+        ]
+      },
+      "vector": true,
+      "hybrid": true,
+      "cited_expected": true,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "8-bit Optimizers",
+          1
+        ],
+        [
+          "8-bit Optimizers",
+          1
+        ]
+      ],
+      "answer": [
+        "В 8-bit Optimizers квантуют статистику оптимизатора (optimizer statistics)",
+        "Эти состояния оптимизатора занимают от 33% до 75% общего объема памяти во время обучения"
+      ],
+      "total_ms": 2858
+    },
+    {
+      "question": "От какого гиперпараметра авторы AdamW отделяют настройку weight decay?",
+      "expected": {
+        "AdamW": [
+          1
+        ]
+      },
+      "vector": true,
+      "hybrid": true,
+      "cited_expected": false,
+      "accepted": true,
+      "reason": null,
+      "anchors": true,
+      "cited": [
+        [
+          "AdamW",
+          6
+        ]
+      ],
+      "answer": [
+        "Авторы отделяют вес затухания от скорости обучения."
+      ],
+      "total_ms": 2286
     },
     {
       "question": "Какая завтра погода в Якутске?",
       "expected": {},
       "vector": null,
       "hybrid": null,
+      "cited_expected": null,
       "accepted": false,
-      "reason": "low_similarity",
+      "reason": "outside",
       "anchors": true,
       "cited": [],
       "answer": [],
-      "total_ms": 706
+      "total_ms": 1116
     },
     {
       "question": "В каком городе родился первый автор работы про BERT?",
       "expected": {},
       "vector": null,
       "hybrid": null,
+      "cited_expected": null,
       "accepted": false,
       "reason": "not_in_sources",
       "anchors": true,
       "cited": [],
       "answer": [],
-      "total_ms": 965
+      "total_ms": 1994
     },
     {
       "question": "Какой код контрольного запуска у эксперимента «Кедр-17»?",
       "expected": {},
       "vector": null,
       "hybrid": null,
+      "cited_expected": null,
       "accepted": false,
-      "reason": "low_similarity",
+      "reason": "outside",
       "anchors": true,
       "cited": [],
       "answer": [],
-      "total_ms": 802
+      "total_ms": 1139
+    },
+    {
+      "question": "Какой у меня номер студенческого билета?",
+      "expected": {},
+      "vector": null,
+      "hybrid": null,
+      "cited_expected": null,
+      "accepted": false,
+      "reason": "outside",
+      "anchors": true,
+      "cited": [],
+      "answer": [],
+      "total_ms": 611
+    },
+    {
+      "question": "Каким шампунем лучше мыть кота?",
+      "expected": {},
+      "vector": null,
+      "hybrid": null,
+      "cited_expected": null,
+      "accepted": false,
+      "reason": "outside",
+      "anchors": true,
+      "cited": [],
+      "answer": [],
+      "total_ms": 1162
     }
   ]
 }

@@ -24,7 +24,7 @@ def evidence_matches(result):
 def evaluate():
     library.initialize()
     docs = [doc for doc in library.listing() if doc["builtin"]]
-    if len(docs) != len(CATALOG):
+    if {d["key"] for d in docs} != {p["sha256"] for p in CATALOG}:
         raise SystemExit("Для теста нужна полная коллекция. Запустите Setup.cmd.")
     keys = {doc["key"] for doc in docs}
     cases = json.loads((ROOT / "tests/questions.json").read_text(encoding="utf-8"))
@@ -35,9 +35,11 @@ def evaluate():
         r = answers.respond(question, keys)
         pairs = [(r["sources"][c["source"]-1]["short"], r["sources"][c["source"]-1]["page"])
                  for c in r["claims"]]
+        cited_hits = [r["sources"][c["source"]-1] for c in r["claims"]]
         record = {"question": question, "expected": expected,
                   "vector": coverage(base, expected) if expected else None,
-                  "hybrid": coverage(r["sources"], expected) if expected else None,
+                  "hybrid": coverage(r["sources"][:retrieval.TOP_K], expected) if expected else None,
+                  "cited_expected": coverage(cited_hits, expected) if expected else None,
                   "accepted": bool(r["claims"]), "reason": r["reason"],
                   "anchors": evidence_matches(r), "cited": pairs,
                   "answer": [c["text"] for c in r["claims"]],
@@ -53,6 +55,7 @@ def evaluate():
                "vector_hits": sum(r["vector"] for r in pos),
                "hybrid_hits": sum(r["hybrid"] for r in pos),
                "answers": sum(r["accepted"] for r in pos),
+               "expected_citations": sum(r["cited_expected"] for r in pos),
                "negatives": len(neg), "abstentions": sum(not r["accepted"] for r in neg),
                "citations": sum(len(r["cited"]) for r in results),
                "all_locators_valid": all(r["anchors"] for r in results),
@@ -60,11 +63,45 @@ def evaluate():
     return {"summary": summary, "cases": results}
 
 
+def scenarios():
+    """Publish only the explicit prompts, final advice and versioned links. No uploaded text."""
+    library.initialize()
+    keys = {d["key"] for d in library.listing() if d["builtin"]}
+    if keys != {p["sha256"] for p in CATALOG}:
+        raise SystemExit("Для теста нужна полная коллекция. Запустите Setup.cmd.")
+    examples = json.loads((ROOT / "tests/scenarios.json").read_text(encoding="utf-8"))
+    results = []
+    for case in examples:
+        r = answers.respond(case["question"], keys, previous=case.get("previous", ""))
+        references = []
+        for c in r["claims"]:
+            h = r["sources"][c["source"]-1]
+            if not h["url"] or h["doc"] not in keys:
+                raise RuntimeError("В ответ попала ссылка вне проверенного каталога.")
+            references.append({"role": c["role"], "text": c["text"], "paper": h["short"],
+                               "page": h["page"], "arxiv": h["url"]})
+        record = {**case, "mode": r["mode"], "reason": r["reason"], "answer": references,
+                  "follow_up": r.get("follow_up", ""), "limitation": r.get("limitation", ""),
+                  "anchors": evidence_matches(r),
+                  "distinct_papers": len({c["arxiv"] for c in references}),
+                  "candidates": len(r["sources"]), "total_ms": r["total_ms"]}
+        results.append(record)
+        print(r["question"], record["mode"], r["reason"] or record["distinct_papers"], flush=True)
+    return {"documents": len(keys), "model": CHAT, "embedding": EMBED,
+            "all_locators_valid": all(r["anchors"] for r in results), "examples": results}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=DATA / "evaluation.json")
-    output = parser.parse_args().out
-    data = evaluate()
-    print(json.dumps(data["summary"], indent=2, ensure_ascii=False))
+    parser.add_argument("--scenarios", action="store_true", help="Run the separate advice examples.")
+    args = parser.parse_args()
+    output = args.out
+    if args.scenarios and output == DATA / "evaluation.json":
+        output = DATA / "scenarios.json"
+    data = scenarios() if args.scenarios else evaluate()
+    print(json.dumps(data.get("summary", {"examples": len(data.get("examples", []))}),
+                     indent=2, ensure_ascii=False))
     output.parent.mkdir(exist_ok=True, parents=True)
-    output.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    output.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
+                      encoding="utf-8", newline="\n")

@@ -38,7 +38,7 @@ def status():
 
 
 def embed(texts):
-    result = request("embed", {"model": EMBED, "input": texts, "keep_alive": "25m",
+    result = request("embed", {"model": EMBED, "input": texts, "keep_alive": "3m",
                                "truncate": False, "options": {"num_ctx": 4096}})
     vec = np.asarray(result.get("embeddings"), dtype=np.float32)
     if (vec.ndim != 2 or len(vec) != len(texts) or not np.isfinite(vec).all()
@@ -47,20 +47,35 @@ def embed(texts):
     return vec / np.linalg.norm(vec, axis=1, keepdims=True)
 
 
-def embed_query(question):
+def embed_queries(questions):
     instruction = "Given a question, retrieve relevant passages that directly answer it."
-    return embed([f"Instruct: {instruction}\nQuery: {question}"])[0]
+    return embed([f"Instruct: {instruction}\nQuery: {q}" for q in questions])
+
+
+def embed_query(question):
+    return embed_queries([question])[0]
+
+
+def unload():
+    """Only ask Ollama to release the two local models used by this instance."""
+    running = {m["name"] for m in request("ps", timeout=5).get("models", [])}
+    stopped = []
+    for name in (CHAT, EMBED):
+        if name in running:
+            request("generate", {"model": name, "keep_alive": 0, "stream": False}, timeout=30)
+            stopped.append(name)
+    return stopped
 
 
 def generate(system, prompt, schema, budget=680):
     args = {
-        "model": CHAT, "stream": False, "keep_alive": "25m",
+        "model": CHAT, "stream": False, "keep_alive": "3m",
         "format": schema, "options": {"temperature": 0, "seed": 37,
-                                     "num_ctx": 8192, "num_predict": budget},
+                                     "num_ctx": 16384, "num_predict": budget},
         "messages": [{"role": "system", "content": system},
                      {"role": "user", "content": prompt}],
     }
-    if CHAT.startswith("qwen3:"):
+    if CHAT.startswith(("qwen3:", "qwen3.5:", "gemma4:")):
         args["think"] = False
     response = request("chat", args)
     try:

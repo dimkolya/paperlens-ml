@@ -7,14 +7,12 @@ function tag(name, cls = '', text) {
   return x;
 }
 const paths = {
-  panel:'M4 3.5h16a1.5 1.5 0 0 1 1.5 1.5v14a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 19V5A1.5 1.5 0 0 1 4 3.5ZM9 4v16',
+  sliders:'M3 7h3m5 0h10M3 17h10m5 0h3M6 4v6h5V4zM13 14v6h5v-6z',
   plus:'M12 5v14M5 12h14', cross:'M6 6l12 12M6 18 18 6',
   edit:'M16 4l4 4M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z',
-  search:'M18 10.5a7.5 7.5 0 1 0-15 0 7.5 7.5 0 0 0 15 0ZM16 16l5 5',
   upload:'M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M7 8l5-5 5 5M12 3v12',
   download:'M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M7 10l5 5 5-5M12 15V3',
   history:'M3 5v5h5m-5 0a9 9 0 1 1 1 7M12 7v5l3 2',
-  stack:'M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4',
   arrowUp:'M12 20V4m-7 7 7-7 7 7', arrowLeft:'M20 12H4m7-7-7 7 7 7',
   arrowRight:'M4 12h16m-7-7 7 7-7 7',
   compare:'M3 7h17m-4-4 4 4-4 4m5 6H4m4-4-4 4 4 4',
@@ -74,8 +72,8 @@ function link(label, url, cls='inlink') {
   a.append(icon('external'));
   return a;
 }
-let docs=[], models={}, active=new Set(), recent=[], current=null, busy=false;
-let noticeTimer;
+let docs=[], models={}, recent=[], current=null, busy=false;
+let noticeTimer, previous="";
 function notify(msg) {
   clearTimeout(noticeTimer);
   $('toast').hidden=false;
@@ -109,85 +107,23 @@ function plural(n,forms) {
 const count=n=>plural(n,['документ','документа','документов']);
 const pages=n=>plural(n,['страница','страницы','страниц']);
 const parts=n=>plural(n,['фрагмент','фрагмента','фрагментов']);
-const narrow=matchMedia('(max-width:940px)');
-function showSide(value) {
-  document.body.classList.toggle('open',value&&narrow.matches);
-  document.body.classList.toggle('closed',!value&&!narrow.matches);
-  $('veil').hidden=!value||!narrow.matches;
-  $('library').setAttribute('aria-expanded',String(value));
-  $('main').inert=value&&narrow.matches;
-  if(value && narrow.matches) $('closeSide').focus();
+function updateDocs(){
+  const papers=docs.filter(d=>d.arxiv).length;
+  $('send').disabled=!docs.length||busy;
+  $('mine').hidden=!docs.some(d=>!d.builtin);
+  $('examples').hidden=!papers;
+  $('subtitle').textContent=!docs.length?'Добавь первый документ, чтобы задать вопрос.':
+    papers?'В поиске '+plural(papers,['статья','статьи','статей'])+' с arXiv'+(docs.length>papers?' и твои файлы':'')+'. К выводам приложу ссылки на источники.':
+      'Задай вопрос по своим документам. Я покажу, где нашёл ответ.';
 }
-narrow.addEventListener('change',()=>showSide(!narrow.matches));
-showSide(!narrow.matches);
-$('library').onclick=()=>showSide($('library').getAttribute('aria-expanded')!=='true');
-$('closeSide').onclick=$('veil').onclick=()=>showSide(false);
-document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&!$('modal').open&&narrow.matches) showSide(false);
-});
-function only(key) {
-  if(busy)return;
-  active=new Set([key]);
-  drawDocs();updateScope();
-  if(narrow.matches) showSide(false);
-  home(true);
-}
-function allDocs() {
-  active=new Set(docs.map(d=>d.key));drawDocs();updateScope();
-}
-function updateScope() {
-  const n=active.size, all=n===docs.length&&n>0;
-  $('all').checked=all;
-  $('all').indeterminate=n>0&&!all;
-  $('docCount').textContent=docs.length;
-  $('scopeText').textContent=all?'Все '+count(n):n===1?docs.find(d=>active.has(d.key)).short:n?count(n):'Выбрать документы';
-  $('scope').title='Изменить область поиска';
-  $('send').disabled=!n||busy;
-  $('examples').hidden=!all||!docs.some(d=>d.builtin);
-  $('customHint').hidden=!$('examples').hidden;
-  $('subtitle').textContent=!n?'Выбери документы в библиотеке или добавь новый файл.':
-      'Ответы на русском со ссылками на '+(all&&docs.every(d=>d.builtin)?'страницы '+plural(n,['статьи','статей','статей'])+' с arXiv.':'фрагменты выбранных документов.');
-}
-function drawDocs() {
-  const list=$('docs'), query=$('filter').value.toLowerCase().trim();
-  list.replaceChildren();
-  for(const doc of docs) {
-    if(![doc.short,doc.title,doc.authors,doc.topic,doc.year].join(' ').toLowerCase().includes(query)) continue;
-    const row=tag('div','doc');
-    const input=tag('input'); input.type='checkbox'; input.checked=active.has(doc.key);
-    input.setAttribute('aria-label','Искать в '+doc.short);
-    input.addEventListener('change',()=>{
-      if(input.checked)active.add(doc.key);else active.delete(doc.key);
-      updateScope();
-    });
-    const details=button(doc.short,'doc-title',()=>about(doc));
-    details.title=doc.title;
-    const single=button('Только','doc-focus',()=>only(doc.key));
-    single.setAttribute('aria-label','Искать только в '+doc.short);
-    row.append(input,details,tag('span','doc-year',doc.year||doc.filename.split('.').pop().toUpperCase()),single);
-    list.append(row);
-  }
-  if(!list.children.length)list.append(tag('p','quiet',docs.length?'Ничего не найдено':'Добавь первый файл'));
-}
-$('all').onchange=()=>{
-  if($('all').checked) allDocs();
-  else{active.clear();drawDocs();updateScope()}
-};
-$('allAgain').onclick=allDocs;
-$('filter').oninput=drawDocs;
-$('findBtn').onclick=()=>{
-  $('filterWrap').hidden=!$('filterWrap').hidden;
-  if(!$('filterWrap').hidden)$('filter').focus();
-  else{$('filter').value='';drawDocs()}
-};
-$('scope').onclick=()=>{
-  showSide(true);
-  if(!narrow.matches)$('all').focus();
+$('mine').onclick=()=>{
+  const items=docs.filter(d=>!d.builtin).map(d=>button(d.short,'hist',()=>about(d),'book'));
+  modal('Мои документы',...items,tag('p','note','Нажми на название, чтобы открыть или удалить файл.'));
 };
 const fileURL=(key,page)=>'/api/files/'+key+(page?'#page='+page:'');
 function about(doc) {
   const actions=tag('div','actions');
-  actions.append(button('Спросить по файлу','button primary',()=>{close();only(doc.key)}),
+  actions.append(button('Задать вопрос','button primary',()=>{close();home(true)}),
     link(doc.pages?'Открыть PDF':'Скачать файл',fileURL(doc.key),'button secondary'));
   if(!doc.builtin)actions.append(button('Удалить из базы','quiet danger',()=>remove(doc)));
   const meta=[doc.authors,doc.year,doc.pages?pages(doc.pages):null,parts(doc.pieces)].filter(Boolean);
@@ -201,9 +137,9 @@ function remove(doc) {
   actions.append(button('Отмена','button secondary',close),button('Удалить','button secondary danger',async()=>{
     try {
       const out=await api('/api/files/'+doc.key,{method:'DELETE'});
-      docs=out.docs;active.delete(doc.key);
+      docs=out.docs;
       recent=recent.filter(entry=>!entry.result.sources.some(s=>s.doc===doc.key));
-      if(!active.size)allDocs();else{drawDocs();updateScope()}
+      updateDocs();
       close();home(false);notify('Файл удалён из базы');
     }catch(e){modal('Не удалось удалить файл',tag('p','',e.message))}
   }));
@@ -213,15 +149,22 @@ function stats() {
   const items=[];
   const data=[
     ['Модель ответа',models.chat||'—'],['Векторный поиск',models.embedding||'—'],
-    ['Библиотека',count(docs.length)],['Страницы PDF',docs.reduce((s,d)=>s+(d.pages||0),0)],
+    ['В поиске',count(docs.length)],['Страницы PDF',docs.reduce((s,d)=>s+(d.pages||0),0)],
     ['Фрагменты в индексе',docs.reduce((s,d)=>s+d.pieces,0)]];
   for(const [name,value] of data) {
     const row=tag('div','line');row.append(tag('span','',name),tag('strong','',value));items.push(row);
   }
-  const msg=models.ready?'Вопросы и файлы обрабатываются на этом компьютере. Модели запускаются через Ollama.':
+  const msg=models.ready?'Вопросы и файлы обрабатываются на этом компьютере. Ollama выгружает модели после трёх минут простоя. Кнопка ниже освобождает память сразу, в том числе если те же модели открыты в другой программе.':
     models.running?'Не найдены модели '+models.missing.join(', ')+'. Запусти Setup.cmd.':
     'Проверь, что Ollama и PaperLens запущены, затем обнови страницу.';
   const actions=tag('div','actions');
+  if(models.running)actions.append(button('Выгрузить модели','button secondary',async e=>{
+    e.currentTarget.disabled=true;
+    try{
+      const data=await api('/api/unload',{method:'POST'});
+      close();notify(data.stopped.length?'Модели выгружены. При новом вопросе они загрузятся снова.':'Модели уже выгружены.');
+    }catch(error){stats();notify(error.message)}
+  }));
   actions.append(button('Проверить снова','button secondary',async()=>{await refresh(false);stats()}));
   modal('Локальные модели',...items,tag('p','note',msg),actions);
 }
@@ -230,11 +173,7 @@ async function refresh(first) {
   try {
     const data=await api('/api/status');
     models=data.models;docs=data.docs;
-    if(first) allDocs();
-    else {
-      active=new Set(docs.filter(d=>active.has(d.key)).map(d=>d.key));
-      drawDocs();updateScope();
-    }
+    updateDocs();
   } catch(e) {models={ready:false};notify('Не удалось подключиться. Проверьте окно Start.cmd.')}
   $('led').className=models.ready?'good':'bad';
   $('state').textContent=models.ready?'Модели готовы':'Нет связи';
@@ -250,9 +189,8 @@ function uploadDialog() {
   const help=tag('p','note','Подойдут PDF с текстом, DOCX, TXT и MD до 45 МиБ каждый. Текст и копия файла сохраняются только в локальной базе.');
   const sendFiles=async files=>{
     if(!files.length||ingesting)return;
-    const initial=active.size===docs.length;
     const added=[];
-    ingesting=true;setBusy(true);box.disabled=true;actions.replaceChildren();log.replaceChildren();
+    ingesting=true;setBusy(true);box.disabled=true;web.disabled=true;actions.replaceChildren();log.replaceChildren();
     for(const f of files) {
       const row=tag('div','upload-row');
       row.append(tag('span','spinner'),document.createTextNode(f.name+' — индексация…'));
@@ -265,17 +203,12 @@ function uploadDialog() {
         const doc=docs.find(d=>d.key===out.key);
         if(!added.includes(doc.key))added.push(doc.key);
         row.replaceChildren(icon('ok'),document.createTextNode(doc.short+' — '+(out.created?'готово, ':'уже в базе, ')+parts(doc.pieces)));
-        active.add(doc.key);
       }catch(e){row.className='upload-row problem';row.textContent=f.name+' — '+e.message}
     }
-    ingesting=false;setBusy(false);box.disabled=false;field.value='';
-    $('filter').value='';
-    if(initial)allDocs();else{drawDocs();updateScope()}
+    ingesting=false;setBusy(false);box.disabled=false;web.disabled=false;field.value='';
+    updateDocs();
     if(added.length) {
-      actions.append(button(added.length===1?'Спросить по файлу':'Спросить по этим файлам','button primary',()=>{
-        active=new Set(added);drawDocs();updateScope();close();home(true);
-        if(narrow.matches)showSide(false);
-      }));
+      actions.append(button('Задать вопрос','button primary',()=>{close();home(true)}));
       actions.append(button('Готово','button secondary',close));
     }
     if(!$('modal').open)notify('Обработка файлов завершена');
@@ -284,7 +217,35 @@ function uploadDialog() {
   box.ondragover=e=>{e.preventDefault();box.classList.add('over')};
   box.ondragleave=()=>box.classList.remove('over');
   box.ondrop=e=>{e.preventDefault();box.classList.remove('over');sendFiles(Array.from(e.dataTransfer.files))};
-  modal('Добавить в библиотеку',field,box,help,log,actions);
+  const web=button('Добавить по ссылке arXiv','inlink',importDialog,'external');
+  const foot=tag('div','actions');foot.append(web);
+  modal('Добавить документ',field,box,help,log,actions,foot);
+}
+function importDialog(){
+  const form=tag('form','import-paper'),ref=tag('input');
+  ref.type='text';ref.placeholder='https://arxiv.org/abs/2212.09748';
+  ref.setAttribute('aria-label','Ссылка на статью или arXiv ID');
+  ref.required=true;ref.maxLength=110;ref.autocomplete='off';
+  const actions=tag('div','actions'),log=tag('div','note');log.setAttribute('role','status');
+  const submit=tag('button','button primary','Добавить статью');
+  submit.type='submit';actions.append(submit,button('Выбрать файл','quiet',uploadDialog));
+  form.append(ref,tag('p','note','Введи ссылку или номер статьи. Запрос к arXiv содержит только идентификатор. Для PDF размером до 45 МиБ нужен интернет.'),actions,log);
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    if(ingesting||busy)return;
+    form.inert=true;ingesting=true;setBusy(true);
+    log.textContent='Проверяю версию, загружаю и индексирую PDF…';
+    try{
+      const data=await api('/api/arxiv',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({reference:ref.value})});
+      docs=data.docs;updateDocs();
+      const doc=docs.find(d=>d.key===data.key);
+      if($('modal').open)about(doc);
+      notify(data.created?'Статья добавлена':'Эта версия уже есть в библиотеке');
+    }catch(error){log.textContent=error.message;notify(error.message)}
+    finally{form.inert=false;ingesting=false;setBusy(false)}
+  };
+  modal('Статья с arXiv',form);ref.focus();
 }
 $('upload').onclick=uploadDialog;
 function where(h) {
@@ -326,16 +287,30 @@ function sourceCard(h,n,claims) {
   if(claims.length)excerpt.append(tag('mark','',str));else excerpt.textContent=str;
   card.append(excerpt);
   const controls=tag('div','cite-bar');
-  controls.append(button('Весь фрагмент','quiet',()=>fragmentView(h,claims)),
-                  link(h.page?'Открыть PDF':'Скачать файл',fileURL(h.doc,h.page)));
+  controls.append(button('Фрагмент','quiet',()=>fragmentView(h,claims)));
+  const urls=tag('div','links');
+  if(h.url)urls.append(link('arXiv',h.url));
+  urls.append(link(h.page?'PDF, с. '+h.page:'Скачать файл',fileURL(h.doc,h.page)));
+  controls.append(urls);
   card.append(controls);return card;
 }
 function explain(r) {
   const steps=$('steps');steps.replaceChildren();
   steps.append(tag('p','','В поиске участвовали '+count(r.documents)+' и '+parts(r.pool)+'.'));
   if(r.english)steps.append(tag('p','','Английская версия запроса для поиска — '+r.english));
+  if(r.queries?.length){
+    steps.append(tag('strong','','Запросы к локальной базе'));
+    for(const q of r.queries)steps.append(tag('p','query',q));
+  }
+  if(r.refinement)steps.append(tag('strong','','После чтения первых фрагментов'),tag('p','query',r.refinement));
+  for(const item of r.targeted||[]) {
+    const purpose=item.purpose==='recipe'?'Где искал настройки эксперимента':'Где искал сравнение методов';
+    steps.append(tag('p','',purpose+' — '+item.paper+'.'));
+  }
+  if(r.reviewed?.length)steps.append(tag('p','','В кандидаты попали '+parts(r.sources.length)+' из '+count(r.found_papers)+'. Для ответа отобрано '+parts(r.reviewed.length)+'.'));
   steps.append(tag('p','','Модель '+r.embedding+' оценивает близость по смыслу. Поиск BM25 учитывает совпадения слов. При сравнении в выборку попадают фрагменты каждой названной статьи.'));
   const extra=r.reason==='low_similarity'?'Совпадения ниже порога '+r.threshold.toString().replace('.',',')+'. Генерация ответа пропущена.':
+    r.reason==='outside'?'Вопрос за пределами тем найденных статей.':
     r.reason==='not_in_sources'?'Модель не нашла достаточной опоры для ответа.':
     r.reason==='citation'?'Проверка ссылок не пройдена. Ответ скрыт.':
     'Модель '+r.model+' составила ответ. Приложение сопоставило номера предложений с текстом источников. Правильность вывода можно проверить по оригиналу.';
@@ -348,30 +323,50 @@ function explain(r) {
   }
   steps.append(list);
 }
+const roles={choice:'С чего начать',setup:'Пример из статьи',alternative:'Когда выбрать другой метод',check:'Что проверить'};
+function context(value=''){
+  previous=value;
+  $('context').hidden=!value;
+  $('contextText').textContent='Уточняем вопрос «'+value+'»';
+  $('contextText').title=value;
+  $('question').placeholder=value?'Добавь условия задачи или уточни ответ…':'Задай новый вопрос';
+}
+$('clearContext').onclick=()=>{context();$('question').focus()};
+$('clarify').onclick=()=>{
+  if(current)context([current.previous,current.question].filter(Boolean).join(' ').slice(-650));
+  $('question').focus();$('composer').scrollIntoView({block:'center'});
+};
 function drawResult(entry) {
   const r=entry.result;
   current=r;
   $('asked').textContent=r.question;
+  $('prior').textContent=r.previous?'Уточнение к вопросу «'+r.previous+'»':'';
+  $('prior').hidden=!r.previous;
+  $('clarify').hidden=!r.follow_up;
+  if(r.follow_up)$('clarify').replaceChildren(icon('arrowRight'),tag('span','',r.follow_up));
+  context(r.claims.length?[r.previous,r.question].filter(Boolean).join(' ').slice(-650):'');
   $('answer').replaceChildren();$('sourceList').replaceChildren();
   const bySource=new Map();
   for(const claim of r.claims) {
     if(!bySource.has(claim.source))bySource.set(claim.source,bySource.size+1);
   }
   if(r.claims.length) {
-    const title=tag('h2','', 'Ответ');
+    const title=tag('h2','',r.mode==='advice'?'Рекомендация':'Ответ');
     const logo=tag('img');logo.src='/assets/mark.svg';logo.alt='';
     title.prepend(logo);$('answer').append(title);
     for(const claim of r.claims) {
-      const n=bySource.get(claim.source), p=tag('p','',claim.text);
+      const n=bySource.get(claim.source),p=tag('p','',claim.text);
+      if(roles[claim.role]&&claim.role!=='choice')p.prepend(tag('strong','role',roles[claim.role]));
       const citation=button(n,'cite',()=>pickSource(n));
       citation.dataset.num=n;
       citation.setAttribute('aria-label','Перейти к источнику '+n);
       p.append(citation);$('answer').append(p);
     }
+    if(r.limitation)$('answer').append(tag('p','caution',r.limitation));
   } else {
     $('answer').append(tag('p','',r.notice));
-    $('answer').append(tag('p','subtle','Попробуй добавить документ по теме или изменить область поиска.'));
-    if(r.reason!=='low_similarity')r.sources.slice(0,2).forEach(h=>bySource.set(h.id,bySource.size+1));
+    $('answer').append(tag('p','subtle','Попробуй уточнить задачу или добавить документ по теме.'));
+    if(!['low_similarity','outside'].includes(r.reason))r.sources.slice(0,2).forEach(h=>bySource.set(h.id,bySource.size+1));
   }
   $('sources').hidden=bySource.size===0;
   $('sourcesTitle').textContent=r.claims.length?'Источники ответа':'Ближайшие фрагменты';
@@ -387,14 +382,17 @@ function drawResult(entry) {
   resizeInput();
 }
 function plain(r) {
-  const lines=[r.question,''], refs=[];
+  const lines=[r.previous,r.question].filter(Boolean),refs=[];lines.push('');
   if(!r.claims.length)lines.push(r.notice);
   for(const c of r.claims) {
     const h=r.sources.find(s=>s.id===c.source);
-    const ref=h.title+', '+where(h)+(h.arxiv?' https://arxiv.org/pdf/'+h.arxiv+'#page='+h.page:'');
+    const ref=h.title+', '+where(h)+(h.url?' '+h.url:'');
     if(!refs.includes(ref))refs.push(ref);
+    if(roles[c.role])lines.push(roles[c.role]);
     lines.push(c.text+' ['+(refs.indexOf(ref)+1)+']','');
   }
+  if(r.limitation)lines.push(r.limitation,'');
+  if(r.follow_up)lines.push(r.follow_up,'');
   refs.forEach((v,i)=>lines.push('['+(i+1)+'] '+v));
   return lines.join('\n');
 }
@@ -416,58 +414,63 @@ function resizeInput(){
 function home(focus) {
   if(busy)return;
   $('landing').hidden=false;$('result').hidden=true;
-  $('inputHome').append($('composer'));
-  $('question').value='';$('question').placeholder='Например, как устроено внимание в Transformer?';
+  context();$('inputHome').append($('composer'));
+  $('question').value='';$('question').placeholder='Например, какой оптимизатор взять для диффузионной модели?';
   current=null;resizeInput();window.scrollTo(0,0);
-  if(narrow.matches)showSide(false);
   if(focus)$('question').focus({preventScroll:true});
 }
 function showResult(q) {
   $('landing').hidden=true;$('result').hidden=false;
   $('inputResult').append($('composer'));
-  $('question').value='';$('question').placeholder='Задать новый вопрос по выбранным документам';
+  $('question').value='';$('question').placeholder=previous?'Добавь условия задачи или уточни ответ…':'Задай новый вопрос';
+  $('prior').hidden=true;$('clarify').hidden=true;
   $('asked').textContent=q;$('answer').replaceChildren();
   $('sources').hidden=true;$('trace').hidden=true;$('responseTools').hidden=true;
   $('asked').focus({preventScroll:true});window.scrollTo(0,0);
 }
 function setBusy(value) {
   busy=value;
-  for(const id of ['edit','history','upload','new','back','question','scope','all','allAgain'])$(id).disabled=busy;
-  $('docs').inert=value;
-  $('send').disabled=value||!active.size;
+  for(const id of ['edit','clearContext','history','mine','upload','back','question'])$(id).disabled=busy;
+  $('send').disabled=value||!docs.length;
 }
 async function ask(q) {
   if(busy)return;
   q=q.trim();
   if(q.length<3){notify('Напиши вопрос хотя бы из трёх символов.');$('question').focus();return}
-  if(!active.size){showSide(true);notify('Выбери документы для поиска.');return}
-  const keys=Array.from(active);
+  if(!docs.length){uploadDialog();return}
+  const prior=previous;
+  const hint=prior&&current?current.claims.filter(c=>c.role!=='check'&&c.role!=='setup')
+    .map(c=>c.text).join(' ').slice(0,540):'';
   showResult(q);setBusy(true);current=null;
-  $('pending').hidden=false;$('progress').textContent='Ищу фрагменты и готовлю ответ…';
-  const slow=setTimeout(()=>$('progress').textContent='Модели обрабатывают запрос. Первый запуск может занять минуту.',7000);
+  $('pending').hidden=false;$('progress').textContent='Ищу подходящие исследования…';
+  const ticket=crypto.randomUUID();
+  const slow=setInterval(async()=>{
+    try{
+      const data=await api('/api/progress/'+ticket);
+      if(data.step&&busy)$('progress').textContent=data.step;
+    }catch{}
+  },700);
   try{
-    const result=await api('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,selected:keys})});
-    const entry={keys,result};
+    const result=await api('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q,previous:prior,hint,ticket})});
+    const entry={result};
     recent.unshift(entry);recent=recent.slice(0,25);drawResult(entry);
   }catch(e){
     $('pending').hidden=true;
     $('answer').append(tag('p','',e.message),button('Повторить запрос','button secondary',()=>ask(q)));
     $('question').value=q;
-  }finally{clearTimeout(slow);setBusy(false)}
+  }finally{clearInterval(slow);setBusy(false)}
 }
 $('history').onclick=()=>{
   const items=recent.map(entry=>button(entry.result.question,'hist',()=>{
     close();
-    active=new Set(entry.keys.filter(key=>docs.some(d=>d.key===key)));
-    if(!active.size)allDocs();else{updateScope();drawDocs()}
     showResult(entry.result.question);drawResult(entry);
   }));
   if(!items.length)items.push(tag('p','','Здесь появятся вопросы из текущей вкладки.'));
-  items.push(tag('p','note','История хранится в памяти вкладки до перезагрузки. Каждый вопрос обрабатывается отдельно.'));
+  items.push(tag('p','note','История хранится в памяти вкладки до перезагрузки. При уточнении поиск учитывает предыдущий вопрос и может свериться с названиями из ответа.'));
   if(recent.length)items.push(button('Очистить историю','inlink',()=>{recent=[];close()}));
   modal('История вопросов',...items);
 };
-$('new').onclick=$('back').onclick=()=>home(true);
+$('back').onclick=()=>home(true);
 $('edit').onclick=()=>{const q=$('asked').textContent;home(true);$('question').value=q;resizeInput()};
 $('logo').onclick=e=>{e.preventDefault();home(false)};
 $('composer').onsubmit=e=>{e.preventDefault();ask($('question').value)};
@@ -476,9 +479,9 @@ $('question').onkeydown=e=>{
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();ask($('question').value)}
 };
 for(const [symbol,q] of [
-  ['compare','Чем QLoRA отличается от LoRA в работе с весами модели?'],
-  ['network','Как ViT превращает изображение в последовательность?'],
-  ['book','Какие две задачи использовали для предобучения BERT?']
+  ['sliders','Какой оптимизатор выбрать для обучения диффузионной модели?'],
+  ['network','Как дообучить языковую модель, если мало видеопамяти?'],
+  ['compare','Чем QLoRA отличается от LoRA в работе с весами модели?']
 ]) {
   const item=button(q,'example',()=>ask(q),symbol);
   item.append(icon('arrowRight'));$('prompts').append(item);
