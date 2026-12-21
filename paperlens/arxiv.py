@@ -1,4 +1,5 @@
 """Opt-in arXiv import. Local questions and user files never enter these requests."""
+
 import re
 import threading
 import time
@@ -15,9 +16,11 @@ USER_AGENT = "PaperLens/2.0 (local ML reading list)"
 ID = r"\d{4}\.\d{4,5}"
 REFERENCE = re.compile(
     rf"(?:arxiv:\s*|https?://(?:www\.)?arxiv\.org/(?:abs|pdf|html)/)?"
-    rf"({ID}(?:v[1-9]\d{{0,3}})?)(?:\.pdf)?(?:#page=\d+)?", re.I)
+    rf"({ID}(?:v[1-9]\d{{0,3}})?)(?:\.pdf)?(?:#page=\d+)?",
+    re.I,
+)
 _gate = threading.Lock()
-_next = 0.
+_next = 0.0
 _blocked = False
 
 
@@ -80,13 +83,22 @@ def parse_entry(xml, expected):
             raise ValueError
     except Exception as exc:
         raise ValueError("arXiv не вернул статью с таким ID и версией.") from exc
-    return dict(id=base, version=int(version), title=title[:480],
-                short=(title if len(title) <= 42 else title[:39].rsplit(" ", 1)[0] + "…"),
-                authors=authors[:100], year=year, terms=[], topic="Мой arXiv", personal=True)
+    return dict(
+        id=base,
+        version=int(version),
+        title=title[:480],
+        short=(title if len(title) <= 42 else title[:39].rsplit(" ", 1)[0] + "…"),
+        authors=authors[:100],
+        year=year,
+        terms=[],
+        topic="Мой arXiv",
+        personal=True,
+    )
 
 
 def import_paper(value):
     from . import library
+
     ref = identifier(value)
     current = {d["arxiv"]: d["key"] for d in library.listing() if d["arxiv"]}
     if ref in current:
@@ -102,5 +114,7 @@ def import_paper(value):
     except HTTPError as exc:
         raise ValueError(f"arXiv ответил HTTP {exc.code}. Повторите позднее.") from exc
     except OSError as exc:
-        raise ValueError("Не удалось загрузить статью. Проверьте интернет или загрузите PDF с диска.") from exc
+        raise ValueError(
+            "Не удалось загрузить статью. Проверьте интернет или загрузите PDF с диска."
+        ) from exc
     return library.index_document(pdf, exact + ".pdf", meta)

@@ -1,89 +1,110 @@
 <!doctype html>
 <html lang="ru">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
-  <title>PaperLens — поиск по статьям об ML</title>
-  <link rel="icon" type="image/svg+xml" href="/assets/mark.svg">
-  <link rel="stylesheet" href="/assets/style.css">
-  <link rel="preload" href="/assets/fonts/Manrope.ttf" as="font" type="font/ttf" crossorigin>
-  <script src="/assets/app.js" defer></script>
-</head>
-<body>
-  <a class="skip" href="#question">Перейти к вопросу</a>
-  <div id="main">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>PaperLens — поиск по статьям об ML</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/mark.svg" />
+    <link rel="preload" href="/assets/fonts/Manrope.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="stylesheet" href="/assets/style.css" />
+    <script type="module" src="/assets/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#question">Перейти к вопросу</a>
     <header>
-      <a class="brand" href="/" id="logo"><img src="/assets/mark.svg" width="36" height="36" alt="">PaperLens</a>
-      <div class="header-tools">
-        <button class="quiet" id="mine" data-icon="book" aria-label="Мои документы" hidden><span>Мои документы</span></button>
-        <button class="quiet" id="history" data-icon="history" aria-label="История вопросов"><span>История</span></button>
-        <span class="division"></span>
-        <button class="quiet" id="status" title="Модели и индекс"><span id="led"></span><span id="state">Проверка…</span></button>
-      </div>
+      <a class="brand" href="/" id="logo"
+        ><img src="/assets/mark.svg" width="32" height="32" alt="" />PaperLens</a
+      >
+      <nav aria-label="Инструменты">
+        <button class="quiet" id="mine" data-icon="book" aria-label="Мои документы" hidden>
+          <span>Мои документы</span>
+        </button>
+        <button class="quiet" id="history" data-icon="history" aria-label="История вопросов">
+          <span>История</span>
+        </button>
+        <button class="quiet" id="status" data-icon="server" aria-label="Локальные модели и индекс">
+          <span id="state">Модели</span>
+        </button>
+      </nav>
     </header>
     <main>
-      <section id="landing">
-        <div class="welcome">
-          <div id="wave" aria-hidden="true"></div>
-          <h1>Какую задачу решаем?</h1>
-          <p id="subtitle">Задай вопрос по-русски и проверь ответ по первоисточникам.</p>
-        </div>
+      <p id="offline" role="alert" hidden></p>
+      <section id="landing" aria-labelledby="heading">
+        <h1 id="heading">Поиск по статьям</h1>
+        <p id="subtitle" aria-live="polite"></p>
         <div id="inputHome">
-          <form id="composer">
+          <form id="composer" aria-label="Поиск по документам">
             <div class="context" id="context" hidden>
               <span id="contextText"></span>
-              <button type="button" class="bare" data-icon="cross" id="clearContext" aria-label="Убрать контекст и задать новый вопрос"></button>
+              <button
+                type="button"
+                class="bare"
+                data-icon="cross"
+                id="clearContext"
+                aria-label="Убрать контекст"
+                title="Убрать контекст"
+              ></button>
             </div>
             <label class="sr" for="question">Вопрос по документам</label>
-            <textarea id="question" rows="2" placeholder="Например, какой оптимизатор взять для диффузионной модели?" maxlength="650" required></textarea>
+            <textarea
+              id="question"
+              rows="2"
+              placeholder="Вопрос о методе, эксперименте или настройках модели"
+              maxlength="650"
+              required
+            ></textarea>
             <div class="compose-controls">
-              <button id="upload" type="button" class="quiet" data-icon="plus">Добавить документ</button>
-              <button id="send" class="button primary" type="submit"><span>Спросить</span><i data-icon="arrowUp"></i></button>
+              <button id="upload" type="button" class="quiet" data-icon="plus">
+                Добавить документ
+              </button>
+              <button id="send" class="button primary" type="submit" disabled>Спросить</button>
             </div>
           </form>
         </div>
-        <div id="examples">
-          <h2>Примеры вопросов</h2>
-          <div id="prompts"></div>
-        </div>
+        <section id="examples" hidden aria-labelledby="examplesTitle">
+          <h2 id="examplesTitle">Примеры вопросов</h2>
+          <div id="prompts">
+            <button>Какой оптимизатор выбрать для обучения диффузионной модели?</button>
+            <button>Как дообучить языковую модель, если мало видеопамяти?</button>
+            <button>Чем QLoRA отличается от LoRA в работе с весами модели?</button>
+          </div>
+        </section>
       </section>
-      <section id="result" hidden aria-label="Ответ">
-        <div id="reading">
-          <div id="leftRead">
-            <div class="backline">
-              <button id="back" data-icon="arrowLeft" class="quiet">Новый вопрос</button>
-              <button id="edit" data-icon="edit" class="quiet">Изменить</button>
-            </div>
-            <p id="prior" hidden></p>
-            <h1 id="asked" tabindex="-1"></h1>
-            <div id="pending" role="status" hidden><span class="spinner"></span><span id="progress"></span></div>
-            <div id="answer"></div>
-            <button type="button" class="clarify" id="clarify" hidden></button>
-            <div id="responseTools" hidden>
-              <button class="quiet" id="copy" data-icon="copy">Скопировать</button>
-              <button class="quiet" id="save" data-icon="download">Сохранить</button>
-              <span id="elapsed"></span>
-            </div>
-            <details id="trace" hidden>
-              <summary>Как найден ответ</summary>
-              <div id="steps"></div>
-            </details>
-          </div>
-          <div id="sources" hidden>
-            <div class="source-heading"><h2 id="sourcesTitle">Источники ответа</h2><span id="sourceCount"></span></div>
-            <div id="sourceList"></div>
-          </div>
+      <section id="result" hidden aria-labelledby="asked">
+        <div class="backline">
+          <button id="back" data-icon="arrowLeft" class="quiet">Новый вопрос</button>
+          <button id="edit" data-icon="edit" class="quiet">Изменить вопрос</button>
         </div>
+        <article id="reading">
+          <p id="prior" hidden></p>
+          <h1 id="asked" tabindex="-1"></h1>
+          <p id="pending" role="status" hidden></p>
+          <div id="answer" aria-live="polite" aria-atomic="true"></div>
+          <div id="responseTools" hidden>
+            <button class="quiet" id="copy" data-icon="copy">Скопировать</button>
+            <button class="quiet" id="save" data-icon="download">Скачать TXT</button>
+          </div>
+          <details id="trace" hidden>
+            <summary><span id="traceTitle">Как найден ответ</span><span id="elapsed"></span></summary>
+            <div id="steps"></div>
+          </details>
+        </article>
+        <section id="sources" hidden aria-labelledby="sourcesTitle">
+          <h2 id="sourcesTitle">Источники</h2>
+          <ol id="sourceList"></ol>
+        </section>
         <div id="inputResult"></div>
       </section>
     </main>
-  </div>
-  <dialog id="modal" aria-labelledby="modalHeading">
-    <div class="modal-head"><h2 id="modalHeading"></h2><button class="bare" id="closeModal" data-icon="cross" aria-label="Закрыть окно"></button></div>
-    <div id="modalBody"></div>
-  </dialog>
-  <div id="toast" role="status" hidden></div>
-  <noscript>Для работы локального интерфейса включите JavaScript.</noscript>
-</body>
+    <dialog id="modal" aria-labelledby="modalHeading">
+      <div class="modal-head">
+        <h2 id="modalHeading" tabindex="-1"></h2>
+        <button class="bare" id="closeModal" data-icon="cross" aria-label="Закрыть окно"></button>
+      </div>
+      <div id="modalBody"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <noscript>Для работы PaperLens включите JavaScript.</noscript>
+  </body>
 </html>

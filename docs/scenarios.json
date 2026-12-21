@@ -8,370 +8,324 @@
       "question": "а какой оптимизатор мне лучше использовать для диффузионки",
       "mode": "advice",
       "reason": null,
+      "notice": "",
       "answer": [
         {
           "role": "choice",
-          "text": "Начни с AdamW. Ни один из остальных методов не превзошёл его на text8 или CelebA-64.",
+          "text": "Начни с AdamW. На наборах text8 и CelebA-64 он не уступил другим методам.",
           "paper": "Diffusion Optimizers",
           "page": 9,
           "arxiv": "https://arxiv.org/abs/2609.23055v1"
         },
         {
           "role": "setup",
-          "text": "В модели DiT использовали скорость обучения 1e-4, без weight decay и размер батча 256.",
+          "text": "DiT обучали батчами по 256 со скоростью 1e-4 без weight decay.",
           "paper": "DiT",
           "page": 6,
           "arxiv": "https://arxiv.org/abs/2212.09748v2"
         },
         {
           "role": "alternative",
-          "text": "Используй Muon для моделей от 1.3B до 15B параметров, так как он улучшает FD-DINO по сравнению с AdamW на 12.9–19.1% по метрике качества генерации.",
+          "text": "На моделях от 1.3B до 15B параметров лучшее наблюдаемое значение FD-DINO у Muon было на 12.9–19.1% ниже, чем у AdamW.",
           "paper": "DiT Muon",
           "page": 7,
           "arxiv": "https://arxiv.org/abs/2608.20818v3"
         },
         {
           "role": "check",
-          "text": "Сравни реальное время обучения AdamW и Muon, так как вычислительные затраты Muon могут нивелировать его преимущество в оптимизации при фиксированном времени.",
+          "text": "Сравни качество за равное время. Высокие затраты Muon могут скрыть его преимущество.",
           "paper": "DiT Muon",
           "page": 7,
           "arxiv": "https://arxiv.org/abs/2608.20818v3"
         }
       ],
-      "follow_up": "Какую архитектуру и какой объем данных ты планируешь использовать?",
+      "follow_up": "",
       "limitation": "",
       "anchors": true,
       "distinct_papers": 3,
       "candidates": 22,
-      "total_ms": 20127
+      "total_ms": 15158
     },
     {
       "question": "а если это обучение DiT с нуля на ImageNet?",
       "previous": "а какой оптимизатор мне лучше использовать для диффузионки",
       "mode": "advice",
       "reason": null,
+      "notice": "",
       "answer": [
         {
           "role": "choice",
-          "text": "Начни с AdamW. В статье DiT этот оптимизатор используется для обучения всех моделей.",
+          "text": "Начни с AdamW. Авторы DiT обучали все модели этим оптимизатором.",
           "paper": "DiT",
           "page": 5,
           "arxiv": "https://arxiv.org/abs/2212.09748v2"
         },
         {
           "role": "setup",
-          "text": "При обучении DiT на ImageNet авторы используют оптимизатор AdamW, скорость обучения 1e-4, размер батча 256 и отсутствие weight decay.",
+          "text": "DiT обучали со скоростью обучения 1e-4, без weight decay и батчем 256.",
           "paper": "DiT",
           "page": 6,
           "arxiv": "https://arxiv.org/abs/2212.09748v2"
         },
         {
           "role": "alternative",
-          "text": "Для моделей DiT размером 1.3B–15B оптимизатор Muon улучшает лучшую метрику FD-DINO по сравнению с AdamW на 12.9–19.1%.",
+          "text": "В статье DiT Muon указано, что на моделях от 1.3B до 15B параметров Muon улучшил лучшее наблюдаемое значение FD-DINO по сравнению с AdamW на 12.9–19.1%.",
           "paper": "DiT Muon",
           "page": 7,
           "arxiv": "https://arxiv.org/abs/2608.20818v3"
         },
         {
           "role": "check",
-          "text": "Сравни реальное время обучения AdamW и Muon, так как вычислительные затраты Muon могут нивелировать его преимущество в качестве генерации при фиксированном времени.",
+          "text": "Сравни качество за равное время. Muon может быть медленнее из-за больших вычислительных затрат.",
           "paper": "DiT Muon",
           "page": 7,
           "arxiv": "https://arxiv.org/abs/2608.20818v3"
         }
       ],
-      "follow_up": "Какого размера модель ты планируешь обучать?",
+      "follow_up": "",
       "limitation": "",
       "anchors": true,
       "distinct_papers": 2,
       "candidates": 20,
-      "total_ms": 10250
+      "total_ms": 9782
     },
     {
       "question": "а если это текстовая диффузия?",
       "previous": "а какой оптимизатор мне лучше использовать для диффузионки",
       "mode": "advice",
       "reason": null,
+      "notice": "",
       "answer": [
         {
           "role": "choice",
-          "text": "Для текстовой диффузии лучше использовать AdamW. Согласно результатам на наборе данных text8, ни один другой метод не превзошел его по эффективности.",
+          "text": "Для текстовой диффузии лучше использовать AdamW. Согласно эксперименту на наборе данных text8, ни один другой оптимизатор не превзошел его по результатам.",
           "paper": "Diffusion Optimizers",
           "page": 9,
           "arxiv": "https://arxiv.org/abs/2609.23055v1"
         },
         {
           "role": "setup",
-          "text": "Для Diffusion-LM использовали AdamW с начальной скоростью обучения 1e-4, dropout 0.1 и размером батча 64.",
+          "text": "Diffusion-LM обучали с AdamW, скоростью обучения 1e-4 с линейным затуханием, дропаутом 0.1 и батчем 64.",
           "paper": "Diffusion-LM",
           "page": 15,
           "arxiv": "https://arxiv.org/abs/2205.14217v1"
-        },
-        {
-          "role": "alternative",
-          "text": "На датасете LM1B оптимизаторы Muon и MARS-M показывают результат на 6–7 пунктов лучше по perplexity, чем AdamW.",
-          "paper": "Diffusion Optimizers",
-          "page": 9,
-          "arxiv": "https://arxiv.org/abs/2609.23055v1"
-        },
-        {
-          "role": "check",
-          "text": "Сравни реальное время обучения для матричных методов, так как их избыточность проявляется в wall-clock time, а не в FLOPs.",
-          "paper": "Diffusion Optimizers",
-          "page": 8,
-          "arxiv": "https://arxiv.org/abs/2609.23055v1"
         }
       ],
-      "follow_up": "На каком именно датасете ты планируешь обучать модель?",
+      "follow_up": "",
       "limitation": "",
       "anchors": true,
       "distinct_papers": 2,
       "candidates": 20,
-      "total_ms": 10089
+      "total_ms": 8544
     },
     {
       "question": "а если у меня 12 ГБ?",
       "previous": "а какой оптимизатор мне лучше использовать для диффузионки",
       "mode": "advice",
-      "reason": null,
-      "answer": [
-        {
-          "role": "choice",
-          "text": "Начни с тщательно настроенного AdamW. Ни один из остальных методов не превзошёл его на задачах text8 или CelebA-64.",
-          "paper": "Diffusion Optimizers",
-          "page": 9,
-          "arxiv": "https://arxiv.org/abs/2609.23055v1"
-        },
-        {
-          "role": "setup",
-          "text": "Для обучения моделей SD V1.5 и SD V2.1 использовали imax = 1000, LoRA rank R = 4, tmax = 1000, скорость обучения η = 1e-4 и размер батча 1.",
-          "paper": "Mix-Opt",
-          "page": 6,
-          "arxiv": "https://arxiv.org/abs/2507.10029v3"
-        },
-        {
-          "role": "alternative",
-          "text": "Методы Muon, MARS-M и SOAP имеют смысл, так как каждый из них превзошёл AdamW хотя бы на одной формулировке диффузии.",
-          "paper": "Diffusion Optimizers",
-          "page": 1,
-          "arxiv": "https://arxiv.org/abs/2609.23055v1"
-        },
-        {
-          "role": "check",
-          "text": "Сравни реальное время обучения для матричных методов, так как их избыточность проявляется в wall-clock time, а не в FLOPs.",
-          "paper": "Diffusion Optimizers",
-          "page": 8,
-          "arxiv": "https://arxiv.org/abs/2609.23055v1"
-        }
-      ],
-      "follow_up": "Какую именно модель и на каком датасете ты планируешь обучать?",
-      "limitation": "В приведённых фрагментах нет замера для 12 ГБ. Перед полным запуском проверь пиковое потребление памяти на одном шаге.",
+      "reason": "not_in_sources",
+      "notice": "В найденных цитатах нет замера для 12 ГБ. Проверь пиковую память на одном шаге с нужным размером батча.",
+      "answer": [],
+      "follow_up": "",
+      "limitation": "",
       "anchors": true,
-      "distinct_papers": 2,
+      "distinct_papers": 0,
       "candidates": 21,
-      "total_ms": 11016
+      "total_ms": 4713
     },
     {
       "question": "какой оптимизатор лучше взять для дообучения SDXL через LoRA на одной видеокарте?",
       "mode": "advice",
       "reason": null,
+      "notice": "",
       "answer": [
         {
-          "role": "setup",
-          "text": "Для задачи style-customized generation в модели SDXL авторы использовали AdamW с learning rate 5e-5.",
+          "role": "choice",
+          "text": "Начни с AdamW. Для дообучения SDXL через LoRA при стиле генерации использовали этот оптимизатор со скоростью обучения 5e-5.",
           "paper": "IntLoRA",
           "page": 12,
           "arxiv": "https://arxiv.org/abs/2410.21759v3"
         }
       ],
-      "follow_up": "Какую конкретно задачу ты хочешь решить с помощью дообучения?",
+      "follow_up": "",
       "limitation": "",
       "anchors": true,
       "distinct_papers": 1,
-      "candidates": 20,
-      "total_ms": 14246
+      "candidates": 21,
+      "total_ms": 7965
     },
     {
       "question": "Хочу генерировать картинки в SDXL за 4 шага. Что выбрать?",
       "mode": "advice",
       "reason": null,
+      "notice": "",
       "answer": [
         {
           "role": "choice",
-          "text": "Начни с SDXL-Lightning. Он специально разработан для генерации изображений в несколько шагов на базе SDXL.",
-          "paper": "SDXL-Lightning",
-          "page": 1,
-          "arxiv": "https://arxiv.org/abs/2402.13929v3"
+          "text": "Начни с ADD. Этот метод достигает качества на уровне SDXL всего за четыре шага.",
+          "paper": "LADD",
+          "page": 4,
+          "arxiv": "https://arxiv.org/abs/2403.12015v1"
         },
         {
           "role": "alternative",
-          "text": "При уменьшении количества шагов генерации качество изображения в SDXL-Lightning снижается.",
+          "text": "В SDXL-Lightning авторы предполагают, что у всех методов дистилляции FID хуже, чем у оригинальной SDXL, возможно, из-за снижения разнообразия.",
           "paper": "SDXL-Lightning",
           "page": 9,
           "arxiv": "https://arxiv.org/abs/2402.13929v3"
         },
         {
           "role": "check",
-          "text": "Сравни количество вычислений (NFE) с другими методами, так как использование CFG при инференсе удваивает их.",
+          "text": "Сравни качество при разном количестве шагов. Качество генерации ухудшается при уменьшении количества шагов инференса.",
           "paper": "SDXL-Lightning",
-          "page": 7,
+          "page": 9,
           "arxiv": "https://arxiv.org/abs/2402.13929v3"
         }
       ],
-      "follow_up": "Какое качество генерации для тебя приоритетнее — детализация или соответствие тексту?",
+      "follow_up": "",
       "limitation": "",
       "anchors": true,
-      "distinct_papers": 1,
+      "distinct_papers": 2,
       "candidates": 19,
-      "total_ms": 9716
+      "total_ms": 9121
     },
     {
       "question": "Как поэкономнее дообучить LLM, если очень мало видеопамяти?",
       "mode": "advice",
       "reason": null,
+      "notice": "",
       "answer": [
         {
           "role": "choice",
-          "text": "Начни с использования PEFT методов. Они эффективнее снижают потребление памяти на моделях с большим количеством параметров.",
-          "paper": "PEFT Survey",
-          "page": 14,
-          "arxiv": "https://arxiv.org/abs/2312.12148v1"
-        },
-        {
-          "role": "setup",
-          "text": "RoBERTa large с LoRA: batch size 4 или 8, epochs 10–30, learning rate 2e-4–4e-4, rq = rv = 8, LoRA α 16, max seq. len. 512.",
-          "paper": "LoRA",
-          "page": 19,
-          "arxiv": "https://arxiv.org/abs/2106.09685v2"
+          "text": "Начни с QLoRA. Этот метод позволяет дообучать модель на 65B параметров на одной GPU 48 ГБ, сохраняя производительность 16-битного обучения.",
+          "paper": "QLoRA",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2305.14314v1"
         },
         {
           "role": "alternative",
-          "text": "Full fine-tuning лучше подходит для непрерывного обучения на нескольких задачах, так как он лучше сохраняет производительность по сравнению с LoRA.",
-          "paper": "LoRA vs Full Tuning",
-          "page": 9,
-          "arxiv": "https://arxiv.org/abs/2410.21228v3"
-        },
-        {
-          "role": "check",
-          "text": "Оцени деградацию производительности при использовании низких рангов LoRA, так как они сильнее подвержены накоплению лишних измерений.",
-          "paper": "LoRA vs Full Tuning",
-          "page": 9,
-          "arxiv": "https://arxiv.org/abs/2410.21228v3"
+          "text": "На LLaMA-13B-Alpaca QLoRA снизило потребление памяти на 76.86% по сравнению с полным дообучением.",
+          "paper": "PEFT Survey",
+          "page": 14,
+          "arxiv": "https://arxiv.org/abs/2312.12148v1"
         }
       ],
-      "follow_up": "Какую именно модель ты планируешь дообучать?",
+      "follow_up": "",
       "limitation": "",
       "anchors": true,
-      "distinct_papers": 3,
+      "distinct_papers": 2,
       "candidates": 22,
-      "total_ms": 10752
+      "total_ms": 9675
     },
     {
       "question": "Как лучше искать по моей базе документов для RAG, если там куча артикулов?",
       "mode": "advice",
       "reason": null,
+      "notice": "",
       "answer": [
         {
-          "role": "choice",
-          "text": "Начни с метода Blended RAG. Он сочетает плотные векторные индексы, разреженные индексы и гибридные стратегии запросов.",
-          "paper": "Blended RAG",
-          "page": 1,
-          "arxiv": "https://arxiv.org/abs/2404.07220v2"
-        },
-        {
-          "role": "setup",
-          "text": "В модели SRAG к запросу и чанкам добавляют структурированную информацию: темы, тональность, типы запросов и чанков (например, информационные, количественные), тройки графа знаний и семантические теги.",
-          "paper": "Structured RAG",
-          "page": 1,
-          "arxiv": "https://arxiv.org/abs/2603.26670v1"
+          "role": "alternative",
+          "text": "DAT превосходит фиксированный гибридный подход, достигая улучшения Precision@1 на ~7.5% для SQuAD и на ~6.4% для DRCD при использовании GPT-4o.",
+          "paper": "DAT",
+          "page": 8,
+          "arxiv": "https://arxiv.org/abs/2503.23013v2"
         },
         {
           "role": "check",
-          "text": "Сравни точность извлечения при малых значениях k. Это покажет, насколько хорошо метод улучшает точность ранжирования первых результатов.",
+          "text": "Сравни качество при малых значениях k. Structured RAG лучше находит точные куски в начале списка.",
           "paper": "Structured RAG",
           "page": 4,
           "arxiv": "https://arxiv.org/abs/2603.26670v1"
         }
       ],
-      "follow_up": "Какого типа данные содержат твои артикулы — только цифры или есть текстовые описания?",
+      "follow_up": "",
       "limitation": "",
       "anchors": true,
       "distinct_papers": 2,
-      "candidates": 20,
-      "total_ms": 10531
+      "candidates": 21,
+      "total_ms": 12530
     },
     {
       "question": "Что лучше для предсказания оттока на небольшой таблице с категориями, нейронная сеть или бустинг?",
       "mode": "advice",
       "reason": null,
+      "notice": "",
       "answer": [
         {
           "role": "choice",
-          "text": "Начни с бустинга. Лучшие методы для табличных данных — это ансамбли на основе деревьев решений.",
+          "text": "Начни с CatBoost. В эксперименте этот алгоритм превзошел другие методы на всех рассмотренных наборах данных.",
+          "paper": "CatBoost",
+          "page": 8,
+          "arxiv": "https://arxiv.org/abs/1706.09516v5"
+        },
+        {
+          "role": "alternative",
+          "text": "Древовидные модели превзошли нейронные сети при широком выборе гиперпараметров на табличных данных.",
           "paper": "Trees vs Deep Learning",
           "page": 6,
           "arxiv": "https://arxiv.org/abs/2207.08815v1"
         },
         {
-          "role": "setup",
-          "text": "В модели TabPFN Transformer использовал 12 слоев, размер эмбеддингов 512, размер скрытого слоя 1024 и 4 головы внимания.",
-          "paper": "TabPFN",
-          "page": 29,
-          "arxiv": "https://arxiv.org/abs/2207.01848v6"
-        },
-        {
-          "role": "alternative",
-          "text": "Нейронные сети могут быть эффективны, если в данных нет большого количества неинформативных признаков и целевая функция не имеет нерегулярных паттернов.",
-          "paper": "Trees vs Deep Learning",
-          "page": 2,
-          "arxiv": "https://arxiv.org/abs/2207.08815v1"
-        },
-        {
           "role": "check",
-          "text": "Сравни точность бустинга и нейросети на твоих данных, так как деревья решений остаются стандартом для табличных данных среднего размера.",
+          "text": "В статье Trees vs Deep Learning указано, что древовидные модели остаются лучшими на средних табличных данных даже без учета медленного обучения нейросетей.",
           "paper": "Trees vs Deep Learning",
           "page": 2,
           "arxiv": "https://arxiv.org/abs/2207.08815v1"
         }
       ],
-      "follow_up": "Каков примерный размер твоего датасета и сколько в нем признаков?",
+      "follow_up": "",
       "limitation": "",
       "anchors": true,
       "distinct_papers": 2,
       "candidates": 21,
-      "total_ms": 10102
+      "total_ms": 11775
     },
     {
       "question": "Стоит ли взять Muon вместо AdamW для обучения генератора изображений?",
       "mode": "advice",
       "reason": null,
+      "notice": "",
       "answer": [
         {
           "role": "choice",
-          "text": "Начни с Periodic Row-wise Muon. Он обеспечивает лучшее качество генерации при сопоставимых затратах времени обучения.",
+          "text": "Начни с Periodic Row-wise Muon. Он улучшил FD-DINO на 11.1–17.8% по сравнению с AdamW на всех масштабах.",
           "paper": "DiT Muon",
-          "page": 23,
+          "page": 7,
+          "arxiv": "https://arxiv.org/abs/2608.20818v3"
+        },
+        {
+          "role": "setup",
+          "text": "DiT обучали без настройки скоростей обучения, графиков затухания или weight decay.",
+          "paper": "DiT",
+          "page": 6,
+          "arxiv": "https://arxiv.org/abs/2212.09748v2"
+        },
+        {
+          "role": "check",
+          "text": "Сравни качество за равное время. Высокие затраты Muon на каждый шаг замедляют обучение.",
+          "paper": "DiT Muon",
+          "page": 7,
           "arxiv": "https://arxiv.org/abs/2608.20818v3"
         }
       ],
-      "follow_up": "Какую архитектуру генератора ты планируешь использовать?",
+      "follow_up": "",
       "limitation": "",
       "anchors": true,
-      "distinct_papers": 1,
+      "distinct_papers": 2,
       "candidates": 21,
-      "total_ms": 11972
+      "total_ms": 9138
     },
     {
       "question": "Каким шампунем лучше мыть кота?",
       "mode": "advice",
       "reason": "outside",
+      "notice": "В документах нет подтверждённого ответа.",
       "answer": [],
       "follow_up": "",
       "limitation": "",
       "anchors": true,
       "distinct_papers": 0,
       "candidates": 15,
-      "total_ms": 1234
+      "total_ms": 1210
     }
   ]
 }

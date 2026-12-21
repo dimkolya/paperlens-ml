@@ -1,13 +1,14 @@
 """Fetch only versioned public sources, validate files, and resume a partial installation."""
+
 import argparse
 import hashlib
-from http.client import HTTPException
 import re
 import time
+from http.client import HTTPException
 from urllib.error import HTTPError
 
 from paperlens import arxiv
-from paperlens.settings import CATALOG, DATA, ARTICLE_BYTES
+from paperlens.settings import ARTICLE_BYTES, CATALOG, DATA
 
 CACHE = DATA / "papers"
 QUICK = 20

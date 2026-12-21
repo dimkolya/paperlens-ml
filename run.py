@@ -1,14 +1,16 @@
 """PaperLens Windows/CLI entry point. Repeat runs use only the local cache."""
+
 import argparse
 import json
 import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import webbrowser
 from pathlib import Path
-from urllib.request import build_opener, ProxyHandler
+from urllib.request import ProxyHandler, build_opener
 
 from waitress import create_server
 
@@ -36,10 +38,15 @@ def ensure_models(prepare):
             exe = str(candidate)
     if not state["running"] and exe:
         print("Запускаю локальный процесс Ollama…")
-        subprocess.Popen([exe, "serve"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        subprocess.Popen(
+            [exe, "serve"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
         for _ in range(25):
-            time.sleep(.5)
+            time.sleep(0.5)
             state = models.status()
             if state["running"]:
                 break
@@ -56,7 +63,9 @@ def ensure_models(prepare):
 
 def main():
     parser = argparse.ArgumentParser(description="PaperLens")
-    parser.add_argument("--prepare", action="store_true", help="Download missing models and papers.")
+    parser.add_argument(
+        "--prepare", action="store_true", help="Download missing models and papers."
+    )
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--quick", action="store_true", help="Prepare just the starter collection.")
     parser.add_argument("--check", action="store_true", help="Check local models and index only.")
@@ -69,6 +78,7 @@ def main():
     ensure_models(args.prepare)
     if args.prepare:
         import fetch_papers
+
         library.initialize()
         cached = {doc["key"] for doc in library.listing() if doc["builtin"]}
 
@@ -87,15 +97,26 @@ def main():
     docs = library.listing()
     if sum(d["builtin"] for d in docs) != len(CATALOG):
         print("Коллекция arXiv неполная. Для её загрузки запустите Setup.cmd.")
-    if docs:
-        print("Подготовка поиска по локальным фрагментам…", flush=True)
-        retrieval.current_index()
     if args.prepare or args.check:
+        if docs:
+            print("Подготовка поиска по локальным фрагментам…", flush=True)
+            retrieval.current_index()
         print("Модели и локальный индекс проверены.")
         return
-    server = create_server(create_app(), host=HOST, port=PORT, threads=6,
-                           max_request_body_size=48*1024*1024, channel_timeout=300)
-    print(f"\nPaperLens   {URL}\nМодель      {CHAT}\nОставьте окно открытым. Для остановки нажмите Ctrl+C.")
+    server = create_server(
+        create_app(),
+        host=HOST,
+        port=PORT,
+        threads=6,
+        max_request_body_size=48 * 1024 * 1024,
+        channel_timeout=300,
+    )
+    print(
+        f"\nPaperLens   {URL}\nМодель      {CHAT}\nОставьте окно открытым. Для остановки нажмите Ctrl+C."
+    )
+    if docs:
+        # The first question shares the same index lock if preparation is still underway.
+        threading.Thread(target=retrieval.current_index, name="load-index", daemon=True).start()
     if not args.no_browser:
         webbrowser.open(URL)
     try:

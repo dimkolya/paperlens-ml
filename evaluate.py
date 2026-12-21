@@ -1,22 +1,25 @@
 """Small reproducible diagnostic. No external judge or private documents."""
+
 import argparse
 import json
 from pathlib import Path
 from statistics import median
 
 from paperlens import answers, library, retrieval
-from paperlens.settings import ROOT, CHAT, EMBED, DATA, CATALOG
+from paperlens.settings import CATALOG, CHAT, DATA, EMBED, ROOT
 
 
 def coverage(hits, expected):
-    return all(any(hit["short"] == name and hit["page"] in allowed
-                   for hit in hits) for name, allowed in expected.items())
+    return all(
+        any(hit["short"] == name and hit["page"] in allowed for hit in hits)
+        for name, allowed in expected.items()
+    )
 
 
 def evidence_matches(result):
     for claim in result["claims"]:
-        h = result["sources"][claim["source"]-1]
-        if h["text"][claim["start"]:claim["end"]] != claim["quote"] or not claim["quote"]:
+        h = result["sources"][claim["source"] - 1]
+        if h["text"][claim["start"] : claim["end"]] != claim["quote"] or not claim["quote"]:
             return False
     return True
 
@@ -28,38 +31,59 @@ def evaluate():
         raise SystemExit("Для теста нужна полная коллекция. Запустите Setup.cmd.")
     keys = {doc["key"] for doc in docs}
     cases = json.loads((ROOT / "tests/questions.json").read_text(encoding="utf-8"))
-    index = retrieval.current_index()
+    index = retrieval.current_index(builtin_only=True)
     results = []
     for question, expected in cases:
         base = index.retrieve(question, keys, baseline=True)["sources"] if expected else []
-        r = answers.respond(question, keys)
-        pairs = [(r["sources"][c["source"]-1]["short"], r["sources"][c["source"]-1]["page"])
-                 for c in r["claims"]]
-        cited_hits = [r["sources"][c["source"]-1] for c in r["claims"]]
-        record = {"question": question, "expected": expected,
-                  "vector": coverage(base, expected) if expected else None,
-                  "hybrid": coverage(r["sources"][:retrieval.TOP_K], expected) if expected else None,
-                  "cited_expected": coverage(cited_hits, expected) if expected else None,
-                  "accepted": bool(r["claims"]), "reason": r["reason"],
-                  "anchors": evidence_matches(r), "cited": pairs,
-                  "answer": [c["text"] for c in r["claims"]],
-                  "total_ms": r["total_ms"]}
-        print(question, record["vector"], record["hybrid"], r["reason"] or pairs,
-              r["total_ms"], flush=True)
+        r = answers.respond(question, keys, index=index)
+        pairs = [
+            (r["sources"][c["source"] - 1]["short"], r["sources"][c["source"] - 1]["page"])
+            for c in r["claims"]
+        ]
+        cited_hits = [r["sources"][c["source"] - 1] for c in r["claims"]]
+        record = {
+            "question": question,
+            "expected": expected,
+            "vector": coverage(base, expected) if expected else None,
+            "hybrid": coverage(r["sources"][: retrieval.TOP_K], expected) if expected else None,
+            "cited_expected": coverage(cited_hits, expected) if expected else None,
+            "accepted": bool(r["claims"]),
+            "reason": r["reason"],
+            "notice": r["notice"],
+            "anchors": evidence_matches(r),
+            "cited": pairs,
+            "answer": [c["text"] for c in r["claims"]],
+            "total_ms": r["total_ms"],
+        }
+        print(
+            question,
+            record["vector"],
+            record["hybrid"],
+            r["reason"] or pairs,
+            r["total_ms"],
+            flush=True,
+        )
         results.append(record)
     pos = [r for r in results if r["expected"]]
     neg = [r for r in results if not r["expected"]]
-    summary = {"documents": len(keys), "pages": sum(d["pages"] for d in docs),
-               "chunks": sum(d["pieces"] for d in docs), "embedding": EMBED,
-               "generator": CHAT, "k": retrieval.TOP_K, "positives": len(pos),
-               "vector_hits": sum(r["vector"] for r in pos),
-               "hybrid_hits": sum(r["hybrid"] for r in pos),
-               "answers": sum(r["accepted"] for r in pos),
-               "expected_citations": sum(r["cited_expected"] for r in pos),
-               "negatives": len(neg), "abstentions": sum(not r["accepted"] for r in neg),
-               "citations": sum(len(r["cited"]) for r in results),
-               "all_locators_valid": all(r["anchors"] for r in results),
-               "median_positive_ms": median(r["total_ms"] for r in pos)}
+    summary = {
+        "documents": len(keys),
+        "pages": sum(d["pages"] for d in docs),
+        "chunks": sum(d["pieces"] for d in docs),
+        "embedding": EMBED,
+        "generator": CHAT,
+        "k": retrieval.TOP_K,
+        "positives": len(pos),
+        "vector_hits": sum(r["vector"] for r in pos),
+        "hybrid_hits": sum(r["hybrid"] for r in pos),
+        "answers": sum(r["accepted"] for r in pos),
+        "expected_citations": sum(r["cited_expected"] for r in pos),
+        "negatives": len(neg),
+        "abstentions": sum(not r["accepted"] for r in neg),
+        "citations": sum(len(r["cited"]) for r in results),
+        "all_locators_valid": all(r["anchors"] for r in results),
+        "median_positive_ms": median(r["total_ms"] for r in pos),
+    }
     return {"summary": summary, "cases": results}
 
 
@@ -69,39 +93,68 @@ def scenarios():
     keys = {d["key"] for d in library.listing() if d["builtin"]}
     if keys != {p["sha256"] for p in CATALOG}:
         raise SystemExit("Для теста нужна полная коллекция. Запустите Setup.cmd.")
+    index = retrieval.current_index(builtin_only=True)
     examples = json.loads((ROOT / "tests/scenarios.json").read_text(encoding="utf-8"))
     results = []
     for case in examples:
-        r = answers.respond(case["question"], keys, previous=case.get("previous", ""))
+        r = answers.respond(case["question"], keys, index=index, previous=case.get("previous", ""))
         references = []
         for c in r["claims"]:
-            h = r["sources"][c["source"]-1]
+            h = r["sources"][c["source"] - 1]
             if not h["url"] or h["doc"] not in keys:
                 raise RuntimeError("В ответ попала ссылка вне проверенного каталога.")
-            references.append({"role": c["role"], "text": c["text"], "paper": h["short"],
-                               "page": h["page"], "arxiv": h["url"]})
-        record = {**case, "mode": r["mode"], "reason": r["reason"], "answer": references,
-                  "follow_up": r.get("follow_up", ""), "limitation": r.get("limitation", ""),
-                  "anchors": evidence_matches(r),
-                  "distinct_papers": len({c["arxiv"] for c in references}),
-                  "candidates": len(r["sources"]), "total_ms": r["total_ms"]}
+            references.append(
+                {
+                    "role": c["role"],
+                    "text": c["text"],
+                    "paper": h["short"],
+                    "page": h["page"],
+                    "arxiv": h["url"],
+                }
+            )
+        record = {
+            **case,
+            "mode": r["mode"],
+            "reason": r["reason"],
+            "notice": r["notice"],
+            "answer": references,
+            "follow_up": r.get("follow_up", ""),
+            "limitation": r.get("limitation", ""),
+            "anchors": evidence_matches(r),
+            "distinct_papers": len({c["arxiv"] for c in references}),
+            "candidates": len(r["sources"]),
+            "total_ms": r["total_ms"],
+        }
         results.append(record)
         print(r["question"], record["mode"], r["reason"] or record["distinct_papers"], flush=True)
-    return {"documents": len(keys), "model": CHAT, "embedding": EMBED,
-            "all_locators_valid": all(r["anchors"] for r in results), "examples": results}
+    return {
+        "documents": len(keys),
+        "model": CHAT,
+        "embedding": EMBED,
+        "all_locators_valid": all(r["anchors"] for r in results),
+        "examples": results,
+    }
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=DATA / "evaluation.json")
-    parser.add_argument("--scenarios", action="store_true", help="Run the separate advice examples.")
+    parser.add_argument(
+        "--scenarios", action="store_true", help="Run the separate advice examples."
+    )
     args = parser.parse_args()
     output = args.out
     if args.scenarios and output == DATA / "evaluation.json":
         output = DATA / "scenarios.json"
     data = scenarios() if args.scenarios else evaluate()
-    print(json.dumps(data.get("summary", {"examples": len(data.get("examples", []))}),
-                     indent=2, ensure_ascii=False))
+    print(
+        json.dumps(
+            data.get("summary", {"examples": len(data.get("examples", []))}),
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
     output.parent.mkdir(exist_ok=True, parents=True)
-    output.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n",
-                      encoding="utf-8", newline="\n")
+    output.write_text(
+        json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+    )

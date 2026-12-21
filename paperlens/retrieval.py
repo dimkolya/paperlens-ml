@@ -1,50 +1,93 @@
 """Transparent hybrid ranking for a local full-text collection. No vector service needed."""
-from collections import Counter
-from array import array
+
 import json
 import math
 import re
 import threading
 import time
+from array import array
+from collections import Counter
 
 import numpy as np
 
 from . import library, models
-from .planner import plan, Plan
+from .planner import Plan, plan
 
 TOKEN = re.compile(r"[^\W_]+(?:[./-][^\W_]+)*", re.UNICODE)
-STOP = set("""a an the its i of and or with for is how in at to does what on do why this which that are for
+STOP = set(
+    """a an the its i of and or with for is how in at to does what on do why this which that are for
 что за и на у от по в во как для когда почему при чем именно это каких какой между
-какие этих где об о а из так в чем ли такой или нужно же объясни чем мне про какой к""".split())
+какие этих где об о а из так в чем ли такой или нужно же объясни чем мне про какой к""".split()
+)
 # Small bilingual index vocabulary. Only search terms, never generated answers.
 LEXICON = {
-    "параметр": "parameters", "обучаем": "trainable", "замораж": "frozen freeze",
-    "вес": "weights", "градиент": "gradient", "ранг": "rank", "матриц": "matrix matrices",
-    "дообуч": "fine-tuning finetuning", "памят": "memory", "квант": "quantization",
-    "остаточ": "residual", "пропуск": "skip shortcut", "соединен": "connections",
-    "генератор": "generator", "дискриминатор": "discriminator",
-    "изображ": "image", "текст": "text", "патч": "patches", "фрагмен": "passages",
-    "языков": "language", "маскир": "masked masking", "масок": "masked",
-    "предобуч": "pre-training pretraining", "задач": "tasks", "предложен": "sentence",
-    "вниман": "attention", "голов": "heads", "позицион": "positional encoding",
-    "поиск": "retrieval", "токен": "token",
-    "шум": "noise", "диффуз": "diffusion", "латентн": "latent", "пространств": "space data",
-    "обратн": "reverse", "прямо": "forward", "оптимиз": "optimization optimizer optimizers",
-    "тренир": "training train", "обучен": "training", "ускор": "speed acceleration fast",
-    "видеопам": "memory gpu", "генер": "generation sampling", "шаг": "steps",
-    "размер": "size", "батч": "batch", "семпл": "sampling sampler", "сэмпл": "sampling sampler",
-    "расписан": "schedule", "модел": "models", "извлеч": "retrieval",
-    "момент": "moment", "смещен": "bias", "обновл": "update", "рекуррен": "recurrence",
+    "параметр": "parameters",
+    "обучаем": "trainable",
+    "замораж": "frozen freeze",
+    "вес": "weights",
+    "градиент": "gradient",
+    "ранг": "rank",
+    "матриц": "matrix matrices",
+    "дообуч": "fine-tuning finetuning",
+    "памят": "memory",
+    "квант": "quantization",
+    "остаточ": "residual",
+    "пропуск": "skip shortcut",
+    "соединен": "connections",
+    "генератор": "generator",
+    "дискриминатор": "discriminator",
+    "изображ": "image",
+    "текст": "text",
+    "патч": "patches",
+    "фрагмен": "passages",
+    "языков": "language",
+    "маскир": "masked masking",
+    "масок": "masked",
+    "предобуч": "pre-training pretraining",
+    "задач": "tasks",
+    "предложен": "sentence",
+    "вниман": "attention",
+    "голов": "heads",
+    "позицион": "positional encoding",
+    "поиск": "retrieval",
+    "токен": "token",
+    "артикул": "rare terms exact matching identifiers",
+    "идентификатор": "identifiers terms",
+    "шум": "noise",
+    "диффуз": "diffusion",
+    "латентн": "latent",
+    "пространств": "space data",
+    "обратн": "reverse",
+    "прямо": "forward",
+    "оптимиз": "optimization optimizer optimizers",
+    "тренир": "training train",
+    "обучен": "training",
+    "ускор": "speed acceleration fast",
+    "видеопам": "memory gpu",
+    "генер": "generation sampling",
+    "шаг": "steps",
+    "размер": "size",
+    "батч": "batch",
+    "семпл": "sampling sampler",
+    "сэмпл": "sampling sampler",
+    "расписан": "schedule",
+    "модел": "models",
+    "извлеч": "retrieval",
+    "момент": "moment",
+    "смещен": "bias",
+    "обновл": "update",
+    "рекуррен": "recurrence",
 }
-B = .75
+B = 0.75
 K1 = 1.4
 TOP_K = 7
 ADVICE_K = 15
 
 
 def tokens(text):
-    return [s for s in TOKEN.findall(text.casefold().replace("ё", "е"))
-            if s not in STOP and len(s) > 1]
+    return [
+        s for s in TOKEN.findall(text.casefold().replace("ё", "е")) if s not in STOP and len(s) > 1
+    ]
 
 
 def terms_for(text):
@@ -57,41 +100,65 @@ def terms_for(text):
     return expanded
 
 
-GENERIC = set("""model models training train techniques technique method methods example
+GENERIC = set(
+    """model models training train techniques technique method methods example
 examples approach approaches selection task tasks choose recommend use using best used better choice
 machine learning deep experiment experiments benchmark between comparison problem would should
-practical optimization configuration efficient effective strategy large neural network""".split())
+practical optimization configuration efficient effective strategy large neural network""".split()
+)
 # Additional forms for title matching. No model or article gets a fixed relevance score.
 FORMS = {
-    "optimizer": "optimizers optimization optimiser", "optimizers": "optimizer optimization",
-    "diffusion": "diffusions denoising", "detection": "detector detectors",
-    "retrieval": "retriever retrieve rag", "rag": "retrieval retriever",
-    "fine-tuning": "finetuning tuning adaptation", "transformer": "transformers",
-    "transformers": "transformer", "language": "llm llms", "llm": "language llms",
-    "memory": "vram footprint", "steps": "step few-step", "image": "images",
-    "quantization": "quantized quantize", "speed": "fast faster latency",
-    "segmentation": "segment", "ranking": "reranking re-ranking",
+    "optimizer": "optimizers optimization optimiser",
+    "optimizers": "optimizer optimization",
+    "diffusion": "diffusions denoising",
+    "detection": "detector detectors",
+    "retrieval": "retriever retrieve rag",
+    "rag": "retrieval retriever",
+    "fine-tuning": "finetuning tuning adaptation",
+    "transformer": "transformers",
+    "transformers": "transformer",
+    "language": "llm llms",
+    "llm": "language llms",
+    "memory": "vram footprint",
+    "steps": "step few-step",
+    "image": "images",
+    "quantization": "quantized quantize",
+    "speed": "fast faster latency",
+    "segmentation": "segment",
+    "ranking": "reranking re-ranking",
 }
 COMPARED = re.compile(
     r"\b(?:outperform\w*|beat[s]?|beaten|better than|compared? with|compared? to|"
     r"baseline[s]?|default|recommend\w*|winners?|performs? best|best performance|"
-    r"we (?:compare|find|observe|evaluate)|our results|we conclude|ablation|trade-off)\b", re.I)
+    r"we (?:compare|find|observe|evaluate)|our results|we conclude|ablation|trade-off)\b",
+    re.I,
+)
 RUN = re.compile(
     r"\b(?:learning rates?|weight decay|batch size|warm[- ]?up|memory footprint|"
-    r"sampling steps?|inference steps?|peak memory|rank of|rank is|[0-9]+[- ]bit)\b", re.I)
+    r"sampling steps?|inference steps?|peak memory|rank of|rank is|[0-9]+[- ]bit)\b",
+    re.I,
+)
 SETTING = re.compile(
     r"\b(?:we (?:train|set|use|adopt|finetune|fine-tune)|trained (?:with|using)|"
-    r"optimi[sz]er|we (?:set|choose|fix)|training hyperparameters)\b", re.I)
+    r"optimi[sz]er|we (?:set|choose|fix)|training hyperparameters)\b",
+    re.I,
+)
 SETUP = re.compile(
     r"\b(?:we (?:trained|use[d]?|train|fine-tun\w*|set|optimize[d]?)|"
     r"trained with|training details|implementation details|learning rate|batch size|"
-    r"weight decay|inference steps|hyperparameters|training setup)\b", re.I)
+    r"weight decay|inference steps|hyperparameters|training setup)\b",
+    re.I,
+)
 RESULT = re.compile(
     r"\b(?:improves?|outperform\w*|beat[s]?|surpass\w*|achiev\w*|lower|higher|"
-    r"reduce\w*|faster|slower|better than|worse than|wins?|drops?)\b.{0,120}?\d+(?:\.\d+)?\s*[%×]", re.I)
+    r"reduce\w*|faster|slower|better than|worse than|wins?|drops?)\b.{0,120}?\d+(?:\.\d+)?\s*[%×]",
+    re.I,
+)
 TRADEOFF = re.compile(
     r"wall.clock|reaches?.{0,80}(?:earlier|sooner|later)|per.step (?:compute|cost)|"
-    r"real.time|slower|fixed.{0,30}budget|less training time|quality.{0,25}trade.off", re.I)
+    r"real.time|slower|fixed.{0,30}budget|less training time|quality.{0,25}trade.off",
+    re.I,
+)
 BIBLIOGRAPHY = re.compile(r"\b(?:19|20)\d\d\b")
 TABLE = re.compile(r"\b\d+\.\d+\b")
 
@@ -99,15 +166,28 @@ TABLE = re.compile(r"\b\d+\.\d+\b")
 # Identify an explicit target modality from the query. A paper can cover several.
 # This uses words from each study, never a fixed list of allowed titles or IDs.
 MODALITIES = (
-    (re.compile(r"\b(?:text(?:ual)?|language|nlp|llms?)\b(?![- ]to[- ])", re.I),
-     re.compile(r"\b(?:language model\w*|language diffusion|text generation|text diffusion|"
-                r"nlp|perplexit\w*|language processing|on text|llms?)\b", re.I)),
-    (re.compile(r"\b(?:images?|vision|photographs?|pictures?)\b", re.I),
-     re.compile(r"\b(?:images?|imagery|image-based|visual|vision|pixel\w*|fid|fd-dino|imagenet)\b", re.I)),
-    (re.compile(r"\b(?:tabular|spreadsheet)\b", re.I),
-     re.compile(r"\b(?:tabular|structured data|categorical features|boosting)\b", re.I)),
-    (re.compile(r"\b(?:speech|audio|acoustic|voice)\b", re.I),
-     re.compile(r"\b(?:speech|audio|acoustic|voice|asr)\b", re.I)),
+    (
+        re.compile(r"\b(?:text(?:ual)?|language|nlp|llms?)\b(?![- ]to[- ])", re.I),
+        re.compile(
+            r"\b(?:language model\w*|language diffusion|text generation|text diffusion|"
+            r"nlp|perplexit\w*|language processing|on text|llms?)\b",
+            re.I,
+        ),
+    ),
+    (
+        re.compile(r"\b(?:images?|vision|photographs?|pictures?)\b", re.I),
+        re.compile(
+            r"\b(?:images?|imagery|image-based|visual|vision|pixel\w*|fid|fd-dino|imagenet)\b", re.I
+        ),
+    ),
+    (
+        re.compile(r"\b(?:tabular|spreadsheet)\b", re.I),
+        re.compile(r"\b(?:tabular|structured data|categorical features|boosting)\b", re.I),
+    ),
+    (
+        re.compile(r"\b(?:speech|audio|acoustic|voice)\b", re.I),
+        re.compile(r"\b(?:speech|audio|acoustic|voice|asr)\b", re.I),
+    ),
 )
 
 
@@ -147,11 +227,12 @@ def arxiv_url(identifier):
 
 
 class LexicalIndex:
-    """Precompute sparse BM25 postings. Query work is proportional to the matched lists."""
+    """Keep immutable postings for papers. Recompute BM25 statistics over both partitions."""
 
-    def __init__(self, rows):
+    def __init__(self, rows, base=None):
         postings = {}
         length = np.zeros(len(rows), dtype=np.float32)
+        offset = base.size if base else 0
         for i, row in enumerate(rows):
             terms = Counter(tokens(row["text"]))
             length[i] = sum(terms.values())
@@ -159,30 +240,32 @@ class LexicalIndex:
                 if term not in postings:
                     postings[term] = (array("I"), array("f"))
                 indices, counts = postings[term]
-                indices.append(i)
+                indices.append(offset + i)
                 counts.append(freq)
-        k = K1 * (1 - B + B * length / max(1, length.mean()))
-        self.postings = {}
-        self.size = len(rows)
-        for term, (positions, counts) in postings.items():
-            n = len(positions)
-            indices = np.frombuffer(positions, dtype=np.uint32)
-            tf = np.frombuffer(counts, dtype=np.float32)
-            idf = math.log(1 + (len(rows)-n+.5)/(n+.5))
-            tf[:] = idf * tf * (1+K1) / (tf + k[indices])
-            self.postings[term] = (indices, tf)
+        layer = {
+            term: (np.frombuffer(pos, dtype=np.uint32), np.frombuffer(freq, dtype=np.float32))
+            for term, (pos, freq) in postings.items()
+        }
+        self.layers = (*base.layers, layer) if base else (layer,)
+        self.length = np.concatenate((base.length, length)) if base else length
+        self.size = len(self.length)
+        self.k = K1 * (1 - B + B * self.length / max(1, self.length.mean()))
 
     def score(self, terms):
         out = np.zeros(self.size, dtype=np.float32)
         for t in sorted(terms):
-            if t in self.postings:
-                where, weights = self.postings[t]
-                out[where] += weights
+            postings = [layer[t] for layer in self.layers if t in layer]
+            n = sum(len(indices) for indices, _ in postings)
+            if not n:
+                continue
+            idf = math.log(1 + (self.size - n + 0.5) / (n + 0.5))
+            for indices, tf in postings:
+                out[indices] += idf * tf * (1 + K1) / (tf + self.k[indices])
         return out
 
 
 class Index:
-    def __init__(self, rows):
+    def __init__(self, rows, base=None):
         self.documents = {}
         self.ranges = {}
         self.titles = {}
@@ -190,8 +273,9 @@ class Index:
         self.signals = {}
         self.measured_vision = set()
         self.rows = rows
-        self.vectors = np.stack([np.frombuffer(r.pop("vector"), dtype="<f4") for r in rows])
-        self.lexical = LexicalIndex(rows)
+        vectors = np.stack([np.frombuffer(r.pop("vector"), dtype="<f4") for r in rows])
+        self.blocks = (*base.blocks, vectors) if base else (vectors,)
+        self.lexical = LexicalIndex(rows, base.lexical if base else None)
         self.quality = np.zeros(len(rows), dtype=np.float32)
         self.comparison = np.zeros(len(rows), dtype=np.float32)
         self.setup = np.zeros(len(rows), dtype=np.float32)
@@ -206,11 +290,11 @@ class Index:
             self.ranges[key].append(i)
             if row["builtin"]:
                 if len(TABLE.findall(text)) > 15:
-                    self.quality[i] -= .08
+                    self.quality[i] -= 0.08
                 if len(BIBLIOGRAPHY.findall(text)) >= 6:
-                    self.quality[i] -= .135
+                    self.quality[i] -= 0.135
                 if len(text) < 130:
-                    self.quality[i] -= .09
+                    self.quality[i] -= 0.09
             self.comparison[i] = min(3, len(COMPARED.findall(text))) / 3
             self.setup[i] = min(3, len(SETUP.findall(text))) / 3
             if re.search(r"\d", text) and SETTING.search(text):
@@ -226,13 +310,33 @@ class Index:
             # A vision paper may mention language models solely as text encoders
             # or as earlier work. Check actual objectives and evaluation metrics.
             if 0 in tags and 1 in tags and not MODALITIES[0][1].search(title):
-                measures = re.compile(r"\b(?:perplexity|BPC|bits per (?:character|token)|"
-                                      r"text generation|next.token prediction)\b", re.I)
+                measures = re.compile(
+                    r"\b(?:perplexity|BPC|bits per (?:character|token)|"
+                    r"text generation|next.token prediction)\b",
+                    re.I,
+                )
                 if not any(measures.search(rows[i]["text"]) for i in positions):
                     tags.remove(0)
             if key in self.measured_vision:
                 tags.add(1)
             self.signals[key] = tags
+
+        if base:
+            # Personal documents follow the fixed collection. Reuse its large arrays and postings.
+            offset = len(base.rows)
+            self.rows = base.rows + rows
+            self.ranges = base.ranges | {
+                key: [i + offset for i in positions] for key, positions in self.ranges.items()
+            }
+            self.documents = base.documents | self.documents
+            self.titles = base.titles | self.titles
+            self.leads = base.leads | self.leads
+            self.signals = base.signals | self.signals
+            self.measured_vision |= base.measured_vision
+            self.quality = np.concatenate((base.quality, self.quality))
+            self.comparison = np.concatenate((base.comparison, self.comparison))
+            self.setup = np.concatenate((base.setup, self.setup))
+            self.recipe = np.concatenate((base.recipe, self.recipe))
 
     def scope(self, domain, allowed):
         kinds = {i for i, (query, _) in enumerate(MODALITIES) if query.search(domain)}
@@ -247,52 +351,53 @@ class Index:
     def _ranking(self, q, proposal, candidates, explicit, suggested, baseline):
         advice = proposal.intent == "advice"
         queries = list(dict.fromkeys(t for t in (q, proposal.english, *proposal.queries) if t))
-        sims = self.vectors @ models.embed_queries(queries).T
+        encoded = models.embed_queries(queries).T
+        sims = np.concatenate([block @ encoded for block in self.blocks])
         raw = sims[:, 0]
-        sim = raw if len(queries) == 1 else np.maximum(raw, .45 * raw + .55 * sims[:, 1])
+        sim = raw if len(queries) == 1 else np.maximum(raw, 0.45 * raw + 0.55 * sims[:, 1])
         if baseline:
             return raw, sim, np.zeros_like(raw), raw, None
         # The original wording and translation have priority over speculative expansions.
         core = terms_for(q + " " + proposal.english)
         extra = terms_for(" ".join(proposal.keywords)) - core
-        lexical = self.lexical.score(core) + (.44 if advice else 1.) * self.lexical.score(extra)
+        lexical = self.lexical.score(core) + (0.44 if advice else 1.0) * self.lexical.score(extra)
         lex_scaled = lexical / max(float(lexical[candidates].max()), 5.0)
         if advice:
-            sim = np.maximum(sim, .40 * sim + .60 * sims.max(axis=1))
-        scores = .79 * sim + .21 * lex_scaled + self.quality
+            sim = np.maximum(sim, 0.40 * sim + 0.60 * sims.max(axis=1))
+        scores = 0.79 * sim + 0.21 * lex_scaled + self.quality
         domain, focus = concept(proposal.domain), concept(proposal.focus)
         topic = concept(proposal.english) - focus
         in_scope = self.scope(proposal.domain, self.documents) if advice else set()
         for key, positions in self.ranges.items():
-            bonus = 0.
+            bonus = 0.0
             if key in explicit:
-                bonus += .112 if advice else .17
+                bonus += 0.112 if advice else 0.17
             elif key in suggested:
-                bonus += .038 if advice else .055
+                bonus += 0.038 if advice else 0.055
             if advice:
                 if in_scope:
-                    bonus += .056 if key in in_scope else -.058
+                    bonus += 0.056 if key in in_scope else -0.058
                 title, abstract = self.titles[key], self.leads[key]
                 domain_match = bool(domain & title)
                 focus_match = bool(focus & title)
-                bonus += .054 * domain_match + .028 * focus_match
+                bonus += 0.054 * domain_match + 0.028 * focus_match
                 if domain_match and focus_match and domain - focus:
-                    bonus += .06
+                    bonus += 0.06
                 if domain and not domain_match:
-                    bonus += .033 if domain & abstract else -.045
+                    bonus += 0.033 if domain & abstract else -0.045
                 if topic & title:
-                    bonus += .015
+                    bonus += 0.015
                 if focus & abstract:
-                    bonus += .022
+                    bonus += 0.022
             if self.documents[key]["builtin"]:
-                scores[positions[0]] += .03 if advice else .065
+                scores[positions[0]] += 0.03 if advice else 0.065
             scores[positions] += bonus
         phrases = [kw.lower() for kw in proposal.keywords if " " in kw]
         if phrases:
             for i in candidates:
                 text = self.rows[i]["text"].lower()
                 n = sum(kw in text for kw in phrases)
-                scores[i] += (.023 if advice else .046) * min(n, 3)
+                scores[i] += (0.023 if advice else 0.046) * min(n, 3)
         setup_scores = None
         if advice:
             # A passage that actually discusses a combination can be more useful
@@ -303,12 +408,14 @@ class Index:
                     words = tokens(self.documents[key]["short"])
                     for word in words:
                         joint &= self.lexical.score({word}) > 0
-                scores[joint] += .21
-            scores += .043 * self.comparison + .022 * self.setup
+                scores[joint] += 0.21
+            scores += 0.043 * self.comparison + 0.022 * self.setup
             # A second ranking favours reproducible settings from the same problem domain.
-            setup_scores = scores + .073 * self.setup + .132 * self.recipe - .05 * self.comparison
+            setup_scores = (
+                scores + 0.073 * self.setup + 0.132 * self.recipe - 0.05 * self.comparison
+            )
             if proposal.queries:
-                setup_scores += .22 * (sims[:, -1] - sim)
+                setup_scores += 0.22 * (sims[:, -1] - sim)
         return raw, sim, lexical, scores, setup_scores
 
     def catalogue(self, result, selected, size=62):
@@ -329,22 +436,26 @@ class Index:
             scores[hit["doc"]] = max(scores[hit["doc"]], 2.8 - j / 14)
         for key in allowed:
             title, lead = self.titles[key], self.leads[key]
-            scores[key] += 1.15 * len(title & domain) + .5 * len(title & focus)
-            scores[key] += .4 * len(title & concepts) + .28 * len(lead & domain)
+            scores[key] += 1.15 * len(title & domain) + 0.5 * len(title & focus)
+            scores[key] += 0.4 * len(title & concepts) + 0.28 * len(lead & domain)
             if main and self.documents[key].get("topic") == main:
-                scores[key] += .8
+                scores[key] += 0.8
         # Include the primary paper when a variant ranks highly, e.g. a model + adapter.
         candidates = " | ".join(h["short"] for h in hits)
         for key in allowed:
             name = self.documents[key]["short"]
-            if len(name) >= 3 and re.search(r"(?<!\w)" + re.escape(name) + r"(?!\w)", candidates, re.I):
+            if len(name) >= 3 and re.search(
+                r"(?<!\w)" + re.escape(name) + r"(?!\w)", candidates, re.I
+            ):
                 scores[key] += 1.8
         ranked = sorted(allowed, key=lambda k: (-scores[k], self.documents[k]["short"]))
         return [self.documents[k] for k in ranked[:size] if scores[k] > 0]
 
     def refine(self, query, selected, priority, seen, size=5, domain="", purpose=""):
         """One targeted follow-up over the same local scope, including neighbouring settings."""
-        eligible = set(self.documents) if selected is None else set(selected) & self.documents.keys()
+        eligible = (
+            set(self.documents) if selected is None else set(selected) & self.documents.keys()
+        )
         positions = [i for key, ids in self.ranges.items() if key in eligible for i in ids]
         named, suggested = targets(query, self.documents)
         suggested = list(set(suggested) | set(named))
@@ -354,33 +465,36 @@ class Index:
         for key in eligible:
             overlap = len(self.titles[key] & all_terms)
             if domain_terms:
-                strength = .065 if domain_terms & self.titles[key] else (
-                    .028 if domain_terms & self.leads[key] else -.075)
+                strength = (
+                    0.065
+                    if domain_terms & self.titles[key]
+                    else (0.028 if domain_terms & self.leads[key] else -0.075)
+                )
                 rank[self.ranges[key]] += strength
-            rank[self.ranges[key]] += min(.072, .023 * overlap)
+            rank[self.ranges[key]] += min(0.072, 0.023 * overlap)
         if purpose == "comparison":
-            rank += .080 * self.comparison
+            rank += 0.080 * self.comparison
             for key in priority:
-                rank[self.ranges[key][0]] += .062
+                rank[self.ranges[key][0]] += 0.062
                 for i in self.ranges[key]:
                     text = self.rows[i]["text"]
                     # Prefer direct measured outcomes and resource trade-offs over introductions.
                     if RESULT.search(text):
-                        rank[i] += .148
+                        rank[i] += 0.148
                     if TRADEOFF.search(text):
-                        rank[i] += .141
+                        rank[i] += 0.141
         if purpose == "recipe" or SETUP.search(query):
-            rank += .055 * self.setup + .148 * self.recipe
+            rank += 0.055 * self.setup + 0.148 * self.recipe
             # A paper may end a page with the method name and continue with its settings.
             for key in priority:
                 for i in self.ranges[key]:
-                    if self.recipe[i] >= .66:
-                        rank[i] += .085
+                    if self.recipe[i] >= 0.66:
+                        rank[i] += 0.085
         chosen, counts = [], Counter()
         for i in sorted(positions, key=lambda x: -rank[x]):
             row = self.rows[i]
             key = row["doc"]
-            if (key, row["n"]) in seen or counts[key] >= (3 if purpose else 2) or sim[i] < .30:
+            if (key, row["n"]) in seen or counts[key] >= (3 if purpose else 2) or sim[i] < 0.30:
                 continue
             chosen.append(i)
             counts[key] += 1
@@ -399,10 +513,12 @@ class Index:
                     return
                 if i in chosen or counts[row["doc"]] >= cap:
                     continue
-                if avoid_overlap and any(self.rows[j]["doc"] == row["doc"]
-                                         and self.rows[j]["page"] == row["page"]
-                                         and abs(self.rows[j]["n"] - row["n"]) < 2
-                                         for j in chosen):
+                if avoid_overlap and any(
+                    self.rows[j]["doc"] == row["doc"]
+                    and self.rows[j]["page"] == row["page"]
+                    and abs(self.rows[j]["n"] - row["n"]) < 2
+                    for j in chosen
+                ):
                     continue
                 chosen.append(i)
                 counts[row["doc"]] += 1
@@ -424,7 +540,7 @@ class Index:
         start = time.perf_counter()
         allowed = set(self.documents) if selected is None else set(selected) & self.documents.keys()
         if not allowed:
-            raise ValueError("Выберите хотя бы один доступный документ.")
+            raise ValueError("Нет документов для поиска. Добавьте файл или запустите Setup.cmd.")
         proposal = Plan()
         if not baseline and any(self.documents[key]["arxiv"] for key in allowed):
             proposal = plan(question, previous, hint)
@@ -437,13 +553,16 @@ class Index:
             limit = ADVICE_K if advice else TOP_K
         compare = not (baseline or advice) and len(named) > 1
         if compare and not set(named).issubset(allowed):
-            raise ValueError("Для сравнения включите все упомянутые статьи в область поиска.")
+            raise ValueError("Для сравнения нужны полные тексты всех указанных статей.")
         if compare and len(named) > 4:
             raise ValueError("Разделите сравнение на группы до четырёх статей.")
-        candidates = [i for key, positions in self.ranges.items() if key in allowed for i in positions]
+        candidates = [
+            i for key, positions in self.ranges.items() if key in allowed for i in positions
+        ]
         explicit = [d for d in named if d in allowed][:limit]
         raw, sim, lexical, scores, setup = self._ranking(
-            q, proposal, candidates, explicit, suggested, baseline)
+            q, proposal, candidates, explicit, suggested, baseline
+        )
         order = sorted(candidates, key=lambda i: -scores[i])
         chosen = []
         if advice:
@@ -456,8 +575,14 @@ class Index:
             for entries in by_doc:
                 if len(chosen) >= limit or len(entries) < 2:
                     continue
-                abstract = next((i for i in entries if self.rows[i]["n"] == 1
-                                 and self.rows[i]["builtin"] and i not in chosen), None)
+                abstract = next(
+                    (
+                        i
+                        for i in entries
+                        if self.rows[i]["n"] == 1 and self.rows[i]["builtin"] and i not in chosen
+                    ),
+                    None,
+                )
                 chosen.append(abstract if abstract is not None else entries[1])
             for entries in by_doc:
                 extra = next((i for i in entries if i not in chosen), None)
@@ -469,43 +594,83 @@ class Index:
             if i not in chosen:
                 chosen.append(i)
         hits = self._hits(chosen, raw, sim, lexical, scores)
-        return {"sources": hits, "named": [self.documents[k]["short"] for k in explicit],
-                "pool": len(candidates), "documents": len(allowed), "english": proposal.english,
-                "mode": proposal.intent, "queries": list(proposal.queries),
-                "domain": proposal.domain, "focus": proposal.focus, "previous": previous,
-                "outside": proposal.outside and all(self.documents[k]["builtin"] for k in allowed),
-                "found_papers": len({h["doc"] for h in hits}),
-                "search_ms": round((time.perf_counter() - start) * 1000)}
+        return {
+            "sources": hits,
+            "named": [self.documents[k]["short"] for k in explicit],
+            "pool": len(candidates),
+            "documents": len(allowed),
+            "english": proposal.english,
+            "mode": proposal.intent,
+            "queries": list(proposal.queries),
+            "domain": proposal.domain,
+            "focus": proposal.focus,
+            "previous": previous,
+            "outside": proposal.outside and all(self.documents[k]["builtin"] for k in allowed),
+            "found_papers": len({h["doc"] for h in hits}),
+            "search_ms": round((time.perf_counter() - start) * 1000),
+        }
 
     def _hits(self, chosen, raw, sim, lexical, scores):
         hits = []
         for number, i in enumerate(chosen, 1):
             row = self.rows[i]
-            hits.append({**{k: row[k] for k in ("doc", "n", "page", "text", "short",
-                                                "title", "arxiv", "filename", "year", "authors")},
-                         "id": number, "url": arxiv_url(row["arxiv"]), "cosine": round(float(raw[i]), 4),
-                         "semantic": round(float(sim[i]), 4),
-                         "bm25": round(float(lexical[i]), 3), "score": round(float(scores[i]), 4)})
+            hits.append(
+                {
+                    **{
+                        k: row[k]
+                        for k in (
+                            "doc",
+                            "n",
+                            "page",
+                            "text",
+                            "short",
+                            "title",
+                            "arxiv",
+                            "filename",
+                            "year",
+                            "authors",
+                        )
+                    },
+                    "id": number,
+                    "url": arxiv_url(row["arxiv"]),
+                    "cosine": round(float(raw[i]), 4),
+                    "semantic": round(float(sim[i]), 4),
+                    "bm25": round(float(lexical[i]), 3),
+                    "score": round(float(scores[i]), 4),
+                }
+            )
         return hits
 
 
+_collection = None
 _cache = None
 _mutex = threading.Lock()
 
 
-def invalidate():
-    global _cache
+def invalidate(*, uploads_only=False):
+    global _collection, _cache
     with _mutex:
         _cache = None
+        if not uploads_only:
+            _collection = None
         plan.cache_clear()
 
 
-def current_index():
-    global _cache
+def current_index(*, builtin_only=False):
+    """An upload must not mean tokenizing all the original papers again."""
+    global _collection, _cache
     with _mutex:
+        if _collection is None and _cache is None:
+            rows = library.passages(builtin=True)
+            if rows:
+                _collection = Index(rows)
+        if builtin_only:
+            if _collection is None:
+                raise ValueError("Для этой проверки нужна подборка arXiv.")
+            return _collection
         if _cache is None:
-            rows = library.passages()
-            if not rows:
-                raise ValueError("В библиотеке пока нет документов. Загрузите файл.")
-            _cache = Index(rows)
+            uploads = library.passages(builtin=False)
+            _cache = Index(uploads, _collection) if uploads else _collection
+        if _cache is None:
+            raise ValueError("Нет документов для поиска. Добавьте файл или запустите Setup.cmd.")
         return _cache

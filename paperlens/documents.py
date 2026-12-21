@@ -1,4 +1,5 @@
 """Parse documents without leaving the local machine. One chunk never spans PDF pages."""
+
 import io
 import re
 import unicodedata
@@ -44,8 +45,10 @@ def pages(data, suffix):
             if part.file_size > 18_000_000 or len(archive.infolist()) > 3000:
                 raise DocumentError("Текстовая часть DOCX слишком велика.")
             tree = fromstring(archive.read(part))
-            yield "\n".join("".join(t.text or "" for t in p.iterfind(".//{*}t"))
-                             for p in tree.iterfind(".//{*}p"))
+            yield "\n".join(
+                "".join(t.text or "" for t in p.iterfind(".//{*}t"))
+                for p in tree.iterfind(".//{*}p")
+            )
     else:
         text = data.decode("utf-8-sig")
         if "\x00" in text:
@@ -59,7 +62,7 @@ def chunks(text):
     while start < len(text):
         end = min(start + WIDTH, len(text))
         if end < len(text):
-            low = start + int(WIDTH * .68)
+            low = start + int(WIDTH * 0.68)
             stop = max(text.rfind(delim, low, end) for delim in (". ", "? ", "! "))
             if stop < 0:
                 stop = text.rfind(" ", low, end)
@@ -100,7 +103,9 @@ def parse(data: bytes, filename: str, *, article=False):
     except UnicodeDecodeError as exc:
         raise DocumentError("Сохраните текстовый файл в UTF-8 и повторите загрузку.") from exc
     except Exception as exc:
-        raise DocumentError("Не удалось прочитать документ. Проверьте формат и целостность.") from exc
+        raise DocumentError(
+            "Не удалось прочитать документ. Проверьте формат и целостность."
+        ) from exc
     if sum(len(t) for _, t in sections) < 12:
         raise DocumentError("Мало текста. Для отсканированных страниц сначала выполните OCR.")
     return count if suffix == ".pdf" else None, sections

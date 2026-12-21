@@ -1,4 +1,5 @@
 """Ollama transport. No proxy and no remote model endpoints."""
+
 import json
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
@@ -38,11 +39,23 @@ def status():
 
 
 def embed(texts):
-    result = request("embed", {"model": EMBED, "input": texts, "keep_alive": "3m",
-                               "truncate": False, "options": {"num_ctx": 4096}})
+    result = request(
+        "embed",
+        {
+            "model": EMBED,
+            "input": texts,
+            "keep_alive": "3m",
+            "truncate": False,
+            "options": {"num_ctx": 4096},
+        },
+    )
     vec = np.asarray(result.get("embeddings"), dtype=np.float32)
-    if (vec.ndim != 2 or len(vec) != len(texts) or not np.isfinite(vec).all()
-            or np.any(np.linalg.norm(vec, axis=1) < 1e-8)):
+    if (
+        vec.ndim != 2
+        or len(vec) != len(texts)
+        or not np.isfinite(vec).all()
+        or np.any(np.linalg.norm(vec, axis=1) < 1e-8)
+    ):
         raise ModelError("Ollama вернула некорректные векторы. Повторите индексирование.")
     return vec / np.linalg.norm(vec, axis=1, keepdims=True)
 
@@ -69,11 +82,12 @@ def unload():
 
 def generate(system, prompt, schema, budget=680):
     args = {
-        "model": CHAT, "stream": False, "keep_alive": "3m",
-        "format": schema, "options": {"temperature": 0, "seed": 37,
-                                     "num_ctx": 16384, "num_predict": budget},
-        "messages": [{"role": "system", "content": system},
-                     {"role": "user", "content": prompt}],
+        "model": CHAT,
+        "stream": False,
+        "keep_alive": "3m",
+        "format": schema,
+        "options": {"temperature": 0, "seed": 37, "num_ctx": 16384, "num_predict": budget},
+        "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
     }
     if CHAT.startswith(("qwen3:", "qwen3.5:", "gemma4:")):
         args["think"] = False
