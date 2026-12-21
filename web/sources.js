@@ -96,7 +96,8 @@ export function renderAnswer(r) {
     content.append(tag('p', '', r.notice))
     // Similar documents are not references for an answer the model could not substantiate.
     if (!['outside', 'low_similarity'].includes(r.reason)) {
-      for (const hit of r.sources) {
+      const nearest = r.reviewed?.length ? r.reviewed.map((id) => r.sources[id - 1]) : r.sources
+      for (const hit of nearest) {
         if (!papers.some((p) => p.hit.doc === hit.doc))
           papers.push({ hit, number: papers.length + 1, mentions: [] })
         if (papers.length === 2) break
@@ -107,7 +108,8 @@ export function renderAnswer(r) {
   $('sourcesTitle').textContent = mentions.length ? 'Источники' : 'Близкие по теме'
   $('sources').hidden = !papers.length
   $('sourceList').replaceChildren(...papers.map(sourceRow))
-  $('responseTools').hidden = !mentions.length
+  $('responseTools').hidden = false
+  $('save').hidden = $('copy').hidden = !mentions.length
   const trace = $('trace')
   trace.hidden = false
   trace.open = false
@@ -127,10 +129,16 @@ function explain(r) {
   }
   item('База', count(r.documents) + ', ' + parts(r.pool))
   item('Поиск', r.embedding + ' и BM25')
-  if (r.reviewed) item('Отобрано', parts(r.reviewed.length) + ' из ' + r.sources.length)
-  item('Модель', r.model)
+  if (r.reviewed) item('После ранжирования', parts(r.reviewed.length) + ' из ' + r.sources.length)
+  item('Проходов поиска', String(r.rounds))
+  item('Ранжирование и ответ', r.model)
   steps.append(stats)
-  const searches = [r.english, ...(r.queries || []), r.refinement].filter(Boolean)
+  const searches = [
+    r.english,
+    ...(r.queries || []),
+    ...r.flow.filter((x) => x.state === 'search').map((x) => x.query),
+    r.refinement,
+  ].filter(Boolean)
   if (searches.length) {
     steps.append(tag('h3', '', 'Поисковые запросы'))
     const queries = tag('ul')
@@ -150,11 +158,14 @@ function explain(r) {
     tag(
       'p',
       'note',
-      'Число справа показывает сходство с поисковым запросом. Оно не оценивает достоверность ответа.'
+      (r.reviewed?.length ? 'Сначала идут фрагменты, которые отобрала Gemma. ' : '') +
+        'Справа указано сходство с запросом. Оно не оценивает достоверность ответа.'
     )
   )
   const rows = tag('div', 'candidates')
-  for (const h of r.sources) {
+  const sort = [...new Set([...(r.reviewed || []), ...r.sources.map((h) => h.id)])]
+  for (const id of sort) {
+    const h = r.sources[id - 1]
     const refs = r.claims.filter((c) => c.source === h.id).map((claim) => ({ hit: h, claim }))
     const open = button(h.short + ', ' + locationLabel(h), 'candidate', () => view(h, refs))
     open.append(tag('span', '', h.cosine.toFixed(3).replace('.', ',')))

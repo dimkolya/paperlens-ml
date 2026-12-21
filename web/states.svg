@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="ru" viewBox="0 0 1224 456"
+    role="img" aria-labelledby="graph-title graph-desc" font-family="Segoe UI, Arial, sans-serif">
+  <title id="graph-title">Граф состояний PaperLens</title>
+  <desc id="graph-desc">Вопрос, гибридный поиск, ранжирование, черновик, проверка и ответ.
+    При неполных данных поиск уточняется. Если источники не подходят или проверка не пройдена,
+    запрос исправляется. До трёх проходов, затем ответ с цитатами или отказ.</desc>
+  <defs>
+    <marker id="pl-base" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0L10 5 0 10 2.5 5Z" fill="#778aa5"/>
+    </marker>
+    <marker id="pl-on" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0L10 5 0 10 2.5 5Z" fill="#294cc5"/>
+    </marker>
+  </defs>
+  <rect id="pl-background" width="1224" height="456" fill="#ffffff"/>
+  <g stroke="#778aa5" stroke-width="2" fill="none" marker-end="url(#pl-base)">
+    <path data-edge="plan-search" data-narrow="M215 51V64" d="M148 249H192"/>
+    <path data-edge="search-rank" data-narrow="M215 112V166" d="M360 249H411"/>
+    <path data-edge="rank-draft" data-narrow="M215 214V239" d="M620 249H671"/>
+    <path data-edge="draft-check" data-narrow="M215 287V311" d="M819 249H866"/>
+    <path data-edge="check-answer" data-narrow="M215 359V380" d="M1034 249H1078"/>
+    <path data-edge="rank-expand" data-narrow="M132 190H85Q73 190 73 178V167" d="M484 213V166Q484 151 469 151H455"/>
+    <path data-edge="expand-search" data-narrow="M95 119V109Q95 99 105 99H139" d="M266 151H259Q244 151 244 166V209"/>
+    <path data-edge="rank-correct" data-narrow="M159 214V218Q159 227 150 227H121Q111 227 111 237V239" d="M551 213V86"/>
+    <path data-edge="correct-search" data-narrow="M19 243V94Q19 81 32 81H139" d="M411 48H230Q211 48 211 67V209"/>
+    <path data-edge="check-correct" data-narrow="M145 337H86Q69 337 69 320V291" d="M952 213V67Q952 48 933 48H628"/>
+    <path data-edge="search-empty" data-narrow="M287 90H378Q392 90 392 105V239" d="M278 285V389Q278 408 297 408H405"/>
+    <path data-edge="rank-empty" data-narrow="M298 192H328Q341 192 341 205V239" d="M518 285V370"/>
+    <path data-edge="check-empty" data-narrow="M285 337H345Q361 337 361 322V291" d="M952 285V389Q952 408 933 408H630"/>
+  </g>
+  <g id="pl-notes" fill="#455b7b" font-size="15">
+    <text x="790" y="35" text-anchor="middle">Цитата расходится с выводом</text>
+    <text x="579" y="134" text-anchor="start">Нужны другие</text>
+    <text x="579" y="154" text-anchor="start">источники</text>
+    <text x="307" y="338" text-anchor="start">Нет совпадений</text>
+    <text x="307" y="358" text-anchor="start">или новых данных</text>
+    <text x="541" y="338" text-anchor="start">Исчерпаны попытки</text>
+    <text x="931" y="338" text-anchor="end">Нет подтверждения</text>
+    <text x="931" y="358" text-anchor="end">после проверки</text>
+  </g>
+  <g text-anchor="middle">
+    <g data-node="plan" data-narrow="150 7 130" transform="translate(16 213)">
+      <rect width="132" height="72" rx="10" fill="#ffffff" stroke="#93a5c1" stroke-width="1.7"/>
+      <text x="66" y="33" font-weight="700" font-size="19" fill="#15233e">Вопрос</text>
+      <text x="66" y="55" font-size="15" fill="#435676">цель и условия</text>
+    </g>
+    <g data-node="search" data-narrow="143 68 144" transform="translate(196 213)">
+      <rect width="164" height="72" rx="10" fill="#ffffff" stroke="#93a5c1" stroke-width="1.7"/>
+      <text x="82" y="33" font-weight="700" font-size="19" fill="#15233e">Поиск</text>
+      <text x="82" y="55" font-size="15" fill="#435676">векторы и BM25</text>
+    </g>
+    <g data-node="rank" data-narrow="132 170 166" transform="translate(415 213)">
+      <rect width="205" height="72" rx="10" fill="#ffffff" stroke="#93a5c1" stroke-width="1.7"/>
+      <text x="102.5" y="33" font-weight="700" font-size="19" fill="#15233e">Ранжирование</text>
+      <text x="102.5" y="55" font-size="15" fill="#435676">оценка отрывков</text>
+    </g>
+    <g data-node="expand" data-narrow="31 119 124" transform="translate(266 117)">
+      <rect width="185" height="68" rx="10" fill="#eff4ff" stroke="#597ada" stroke-width="1.7"/>
+      <text x="92.5" y="31" font-weight="700" font-size="19" fill="#2449b8">Уточнение</text>
+      <text x="92.5" y="53" font-size="15" fill="#435676">поиск деталей</text>
+    </g>
+    <g data-node="correct" data-narrow="6 243 127" transform="translate(411 14)">
+      <rect width="213" height="68" rx="10" fill="#fff9ed" stroke="#bb873e" stroke-width="1.7"/>
+      <text x="106.5" y="31" font-weight="700" font-size="19" fill="#814a08">Коррекция</text>
+      <text x="106.5" y="53" font-size="15" fill="#435676">изменить запрос</text>
+    </g>
+    <g data-node="draft" data-narrow="148 243 134" transform="translate(675 213)">
+      <rect width="144" height="72" rx="10" fill="#ffffff" stroke="#93a5c1" stroke-width="1.7"/>
+      <text x="72" y="33" font-weight="700" font-size="19" fill="#15233e">Черновик</text>
+      <text x="72" y="55" font-size="15" fill="#435676">по цитатам</text>
+    </g>
+    <g data-node="check" data-narrow="145 315 140" transform="translate(870 213)">
+      <rect width="164" height="72" rx="10" fill="#ffffff" stroke="#93a5c1" stroke-width="1.7"/>
+      <text x="82" y="33" font-weight="700" font-size="19" fill="#15233e">Проверка</text>
+      <text x="82" y="55" font-size="15" fill="#435676">смысл и числа</text>
+    </g>
+    <g data-node="answer" data-narrow="154 384 122" transform="translate(1082 213)">
+      <rect width="125" height="72" rx="36" fill="#edf8f3" stroke="#31866b" stroke-width="1.7"/>
+      <text x="62.5" y="33" font-weight="700" font-size="19" fill="#14644e">Ответ</text>
+      <text x="62.5" y="55" font-size="15" fill="#435676">со ссылками</text>
+    </g>
+    <g data-node="empty" data-narrow="300 243 124" transform="translate(409 374)">
+      <rect width="217" height="68" rx="34" fill="#f4f6fa" stroke="#9caec2" stroke-width="1.7"/>
+      <text x="108.5" y="31" font-weight="700" font-size="19" fill="#3e5069">Нет ответа</text>
+      <text x="108.5" y="53" font-size="15" fill="#435676">данных недостаточно</text>
+    </g>
+  </g>
+</svg>

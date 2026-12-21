@@ -132,10 +132,11 @@ class PlanTests(unittest.TestCase):
         idx = Mock()
         hits = [dict(row("Study", n=i), id=i) for i in range(1, 6)]
         result = {"sources": hits, "named": []}
-        with patch.object(
-            models, "generate", return_value={"comparison": [True, -3, 900], "search": ""}
-        ):
-            chosen = advisor.review(idx, "проверка", result, None)
+        from paperlens import reranker
+
+        ranking = reranker.select({"order": [True, -3, 900]}, hits, [], 7)
+        self.assertEqual(ranking.order, [])
+        chosen = advisor.expand(idx, "проверка", result, None, ranking.hits, ranking.query)
         self.assertTrue(chosen)
         self.assertTrue(all(h in hits for h in chosen))
         idx.refine.assert_not_called()

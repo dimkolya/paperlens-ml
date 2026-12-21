@@ -13,6 +13,8 @@ const paths = {
   download: 'M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M7 10l5 5 5-5M12 15V3',
   history: 'M3 5v5h5m-5 0a9 9 0 1 1 1 7M12 7v5l3 2',
   server: 'M4 3h16v7H4zM4 14h16v7H4zM7 6.5h1M7 17.5h1',
+  graph: 'M6 4h12v5H6zM2 16h7v5H2zm13 0h7v5h-7zM12 9v3.5M5.5 16v-3.5h13V16',
+  arrowRight: 'M4 12h16m-7-7 7 7-7 7',
   arrowLeft: 'M20 12H4m7-7-7 7 7 7',
   book: 'M12 6C8 3 6 3.5 2 4.5v14c4-1 6-1.5 10 1.5 4-3 6-2.5 10-1.5v-14c-4-1-6-1.5-10 1.5v14',
   copy: 'M9 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2ZM16 5V4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2',

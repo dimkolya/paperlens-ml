@@ -80,6 +80,7 @@ def main():
         import fetch_papers
 
         library.initialize()
+        library.migrate_embeddings()
         cached = {doc["key"] for doc in library.listing() if doc["builtin"]}
 
         def index_ready(meta, path):

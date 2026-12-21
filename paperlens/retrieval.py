@@ -457,6 +457,8 @@ class Index:
             set(self.documents) if selected is None else set(selected) & self.documents.keys()
         )
         positions = [i for key, ids in self.ranges.items() if key in eligible for i in ids]
+        if not positions:
+            return []
         named, suggested = targets(query, self.documents)
         suggested = list(set(suggested) | set(named))
         raw, sim, lex, rank, _ = self._ranking(query, Plan(), positions, priority, suggested, False)
@@ -536,7 +538,18 @@ class Index:
         take(setup_order, limit, limit, False)
         return chosen
 
-    def retrieve(self, question, selected=None, limit=None, baseline=False, previous="", hint=""):
+    def retrieve(
+        self,
+        question,
+        selected=None,
+        limit=None,
+        baseline=False,
+        previous="",
+        hint="",
+        *,
+        on_plan=None,
+        shortlist=False,
+    ):
         start = time.perf_counter()
         allowed = set(self.documents) if selected is None else set(selected) & self.documents.keys()
         if not allowed:
@@ -544,13 +557,15 @@ class Index:
         proposal = Plan()
         if not baseline and any(self.documents[key]["arxiv"] for key in allowed):
             proposal = plan(question, previous, hint)
+        if on_plan:
+            on_plan(proposal)
         if not proposal.continuation:
             previous = ""
         q = (previous + " " + question).strip()
         named, suggested = targets(q, self.documents)
         advice = proposal.intent == "advice"
         if limit is None:
-            limit = ADVICE_K if advice else TOP_K
+            limit = ADVICE_K if advice else (12 if shortlist else TOP_K)
         compare = not (baseline or advice) and len(named) > 1
         if compare and not set(named).issubset(allowed):
             raise ValueError("Для сравнения нужны полные тексты всех указанных статей.")

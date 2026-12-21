@@ -930,3 +930,116 @@ body:has(dialog[open]) {
     transition: none !important;
   }
 }
+/* Same directed graph while the search runs and during playback. */
+dialog:has(.graph) {
+  width: min(96vw, 1240px);
+  max-height: 94dvh;
+}
+.graph-title,
+.graph-controls {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+}
+.graph-title {
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.graph-title button {
+  flex: none;
+}
+.graph-scroll {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  margin: 16px -10px;
+}
+.graph-scroll svg {
+  display: block;
+  width: 100%;
+  max-height: 53dvh;
+}
+.graph-controls {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  gap: 14px;
+}
+.graph-controls input {
+  cursor: pointer;
+  margin: 0;
+  min-height: 36px;
+  flex: 1;
+  accent-color: var(--accent);
+}
+.graph-controls button:nth-of-type(2) {
+  flex-direction: row-reverse;
+}
+.graph-position {
+  min-width: 62px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  font-size: var(--small);
+  font-weight: 650;
+}
+.graph-info {
+  border-top: 1px solid var(--line);
+  padding: 16px 0 0;
+  min-height: 98px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+.graph-info h3 {
+  color: var(--ink);
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 910px) {
+  dialog:has(.graph) {
+    width: min(95vw, 560px);
+  }
+  .graph-scroll svg {
+    max-height: min(53dvh, 460px);
+  }
+}
+@media (max-width: 740px) {
+  dialog:has(.graph) {
+    padding: 17px;
+  }
+  .graph-title {
+    display: grid;
+    gap: 8px;
+    font-size: var(--small);
+  }
+  .graph-title button {
+    justify-self: start;
+  }
+  .graph-scroll {
+    margin: 10px -8px;
+    padding-bottom: 7px;
+  }
+  .graph-controls {
+    flex-wrap: wrap;
+    gap: 0;
+    justify-content: space-between;
+    padding: 6px 0;
+  }
+  .graph-controls input {
+    width: 100%;
+    flex: auto;
+    order: -1;
+  }
+  .graph-info {
+    padding-top: 12px;
+  }
+  .graph-info h3 {
+    font-size: 0.9375rem;
+  }
+  .graph-position {
+    order: 2;
+    text-align: center;
+  }
+  .graph-controls button:nth-of-type(2) {
+    order: 3;
+  }
+}

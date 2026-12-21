@@ -156,7 +156,7 @@ def create_app():
 
     @app.get("/api/progress/<ticket>")
     def progress(ticket):
-        return jsonify(step=stages.get(ticket, ""))
+        return jsonify(stages.get(ticket, {"step": ""}))
 
     @app.post("/api/ask")
     @exclusive

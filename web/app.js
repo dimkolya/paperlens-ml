@@ -1,6 +1,7 @@
 import { $, api, tag, button, modal, close, notify, count, plural } from './ui.js'
 import { documentTools } from './documents.js'
 import { renderAnswer } from './sources.js'
+import { showGraph, syncGraph } from './flow.js'
 import { plain } from './citations.js'
 
 const input = $('question')
@@ -9,6 +10,7 @@ let docs = [],
   models = {},
   history = [],
   current = null,
+  live = null,
   previous = '',
   hint = '',
   busy = false
@@ -61,7 +63,7 @@ async function refresh() {
 function stats() {
   const list = tag('dl', 'search-stats')
   const rows = [
-    ['Ответы', models.chat],
+    ['Ответы и ранжирование', models.chat],
     ['Векторный поиск', models.embedding],
     ['В базе', count(docs.length)],
     ['Страниц PDF', docs.reduce((s, d) => s + (d.pages || 0), 0).toLocaleString('ru-RU')],
@@ -75,6 +77,7 @@ function stats() {
       'Обе модели работают на этом компьютере. После трёх минут простоя Ollama освобождает память. При следующем вопросе модели загрузятся снова.'
   )
   const actions = tag('div', 'actions')
+  actions.append(button('Граф состояний', 'inlink', () => showGraph(() => current || live), 'graph'))
   if (models.running)
     actions.append(
       button('Выгрузить модели', 'button secondary', async (e) => {
@@ -100,6 +103,7 @@ function stats() {
   modal('Локальные модели', list, note, actions)
 }
 $('status').onclick = stats
+$('graphOpen').onclick = () => showGraph(() => current || live)
 
 function focusQuestion() {
   input.focus({ preventScroll: true })
@@ -128,6 +132,7 @@ function resizeInput() {
 function home(focus = false, draft = '') {
   if (busy) return
   current = null
+  live = null
   $('landing').hidden = false
   $('result').hidden = true
   context()
@@ -157,6 +162,8 @@ function showQuestion(question, prior) {
 
 function showResult(r) {
   current = r
+  live = null
+  syncGraph(r)
   showQuestion(r.question, r.previous)
   $('pending').hidden = true
   renderAnswer(r)
@@ -237,13 +244,20 @@ async function ask(value) {
   setBusy(true)
   current = null
   const pending = $('pending')
+  live = { question: q, step: 'Разбираю вопрос…', path: ['plan'] }
+  $('responseTools').hidden = false
+  $('save').hidden = $('copy').hidden = true
   pending.hidden = false
   pending.textContent = 'Поиск по документам…'
   let active = true
   const poll = setInterval(async () => {
     try {
       const data = await api('/api/progress/' + ticket)
-      if (active && data.step) pending.textContent = data.step
+      if (active && data.step && data.path.length >= (live?.path.length || 0)) {
+        live = { ...data, question: q }
+        pending.textContent = (data.round > 1 ? 'Поиск ' + data.round + ' · ' : '') + data.step
+        syncGraph(live)
+      }
     } catch {
       // The response to /ask reports connection errors. A failed progress poll is harmless.
     }
@@ -260,6 +274,9 @@ async function ask(value) {
     history.length = Math.min(25, history.length)
   } catch (e) {
     pending.hidden = true
+    if ($('modal').open) close()
+    live = null
+    $('responseTools').hidden = true
     $('answer').replaceChildren(
       tag('p', 'problem', e.message),
       button('Повторить запрос', 'button secondary', () => ask(q))
@@ -316,5 +333,13 @@ input.onkeydown = (e) => {
     ask(input.value)
   }
 }
+function fromHash() {
+  if (location.hash === '#graph') {
+    window.history.replaceState(null, '', location.pathname + location.search)
+    showGraph(() => current || live)
+  }
+}
+window.addEventListener('hashchange', fromHash)
+fromHash()
 for (const prompt of prompts) prompt.onclick = () => ask(prompt.textContent.replace(/\s+/g, ' '))
 refresh()

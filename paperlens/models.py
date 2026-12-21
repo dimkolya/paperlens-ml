@@ -6,7 +6,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 import numpy as np
 
-from .settings import CHAT, EMBED, OLLAMA
+from .settings import CHAT, EMBED, EMBED_DIM, OLLAMA
 
 
 class ModelError(RuntimeError):
@@ -46,13 +46,12 @@ def embed(texts):
             "input": texts,
             "keep_alive": "3m",
             "truncate": False,
-            "options": {"num_ctx": 4096},
+            "options": {"num_ctx": 2048},
         },
     )
     vec = np.asarray(result.get("embeddings"), dtype=np.float32)
     if (
-        vec.ndim != 2
-        or len(vec) != len(texts)
+        vec.shape != (len(texts), EMBED_DIM)
         or not np.isfinite(vec).all()
         or np.any(np.linalg.norm(vec, axis=1) < 1e-8)
     ):
@@ -60,9 +59,13 @@ def embed(texts):
     return vec / np.linalg.norm(vec, axis=1, keepdims=True)
 
 
+def embed_documents(title, passages):
+    """EmbeddingGemma uses distinct prompts for documents and queries."""
+    return embed([f"title: {title or 'none'} | text: {text}" for text in passages])
+
+
 def embed_queries(questions):
-    instruction = "Given a question, retrieve relevant passages that directly answer it."
-    return embed([f"Instruct: {instruction}\nQuery: {q}" for q in questions])
+    return embed([f"task: search result | query: {q}" for q in questions])
 
 
 def embed_query(question):
@@ -89,7 +92,7 @@ def generate(system, prompt, schema, budget=680):
         "options": {"temperature": 0, "seed": 37, "num_ctx": 16384, "num_predict": budget},
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
     }
-    if CHAT.startswith(("qwen3:", "qwen3.5:", "gemma4:")):
+    if CHAT.startswith("gemma4:"):
         args["think"] = False
     response = request("chat", args)
     try:

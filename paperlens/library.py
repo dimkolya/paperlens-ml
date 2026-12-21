@@ -62,6 +62,51 @@ def content(key):
         return conn.execute("SELECT filename,original FROM docs WHERE key=?", (key,)).fetchone()
 
 
+def vector_rows(key, title, chunks, progress=None):
+    """Use exactly the same document representation on first import and migration."""
+    for start in range(0, len(chunks), 16):
+        batch = chunks[start : start + 16]
+        vectors = models.embed_documents(title, [text for _, text in batch])
+        for i, ((page, text), vec) in enumerate(zip(batch, vectors, strict=True), start + 1):
+            yield key, i, page, text, vec.astype("<f4").tobytes()
+        if progress:
+            progress(start + len(batch), len(chunks))
+
+
+def migrate_embeddings(log=print):
+    """Re-embed cached text without downloading, re-parsing or renaming documents.
+
+    Each document and its new signature commit together. An interrupted upgrade is
+    safe to resume and listing()/passages() never expose mixed vector spaces.
+    """
+    with LOCK, connection() as db:
+        stale = db.execute(
+            "SELECT key,title,short,stamp,pieces FROM docs WHERE stamp<>? ORDER BY rowid",
+            (SIGNATURE,),
+        ).fetchall()
+        pending = [row for row in stale if row["stamp"].endswith("/" + INDEX_VERSION)]
+        for i, row in enumerate(pending, 1):
+            key = row["key"]
+            log(f"{EMBED} · {i}/{len(pending)} · {row['short']}")
+            chunks = db.execute(
+                "SELECT page,text FROM chunks WHERE doc=? ORDER BY n", (key,)
+            ).fetchall()
+            if not chunks or len(chunks) != row["pieces"]:
+                raise DocumentError("Неполный индекс. Повторите импорт документа.")
+            vectors = [(v, k, n) for k, n, _, _, v in vector_rows(key, row["title"], chunks)]
+            with db:
+                updated = db.execute(
+                    "UPDATE docs SET stamp=? WHERE key=? AND stamp=?",
+                    (SIGNATURE, key, row["stamp"]),
+                )
+                if updated.rowcount:
+                    changed = db.executemany(
+                        "UPDATE chunks SET vector=? WHERE doc=? AND n=?", vectors
+                    )
+                    if changed.rowcount != len(chunks):
+                        raise DocumentError("Не все фрагменты удалось обновить.")
+
+
 def index_document(data, filename, meta=None, progress=None):
     """Atomic replacement. Failed parsing/embedding never discards the previous document."""
     with LOCK:
@@ -91,15 +136,7 @@ def index_document(data, filename, meta=None, progress=None):
             SIGNATURE,
             data,
         )
-        rows = []
-        prefix = f"{short}. {title}\n" if meta else f"{title}\n"
-        for start in range(0, len(chunks), 12):
-            batch = chunks[start : start + 12]
-            vectors = models.embed([prefix + text for _, text in batch])
-            for i, ((page, text), vec) in enumerate(zip(batch, vectors), start + 1):
-                rows.append((key, i, page, text, vec.astype("<f4").tobytes()))
-            if progress:
-                progress(len(rows), len(chunks))
+        rows = list(vector_rows(key, title, chunks, progress))
         with connection() as db:
             db.execute("DELETE FROM docs WHERE key=?", (key,))
             db.execute("INSERT INTO docs VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)", values)
@@ -150,6 +187,7 @@ def sync_metadata():
 
 def bootstrap(log=print):
     initialize()
+    migrate_embeddings(log)
     sync_metadata()
     known = {doc["key"] for doc in listing() if doc["builtin"]}
     missing = 0

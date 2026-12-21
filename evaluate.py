@@ -24,6 +24,10 @@ def evidence_matches(result):
     return True
 
 
+def path_summary(result):
+    return {"route": [x["state"] for x in result["flow"]], "rounds": result["rounds"]}
+
+
 def evaluate():
     library.initialize()
     docs = [doc for doc in library.listing() if doc["builtin"]]
@@ -41,11 +45,17 @@ def evaluate():
             for c in r["claims"]
         ]
         cited_hits = [r["sources"][c["source"] - 1] for c in r["claims"]]
+        first = next((e["kept"] for e in r["flow"] if e["state"] == "rank"), [])
+        reranked = [r["sources"][i - 1] for i in first[: retrieval.TOP_K]]
         record = {
             "question": question,
             "expected": expected,
             "vector": coverage(base, expected) if expected else None,
+            "hybrid_top3": coverage(r["sources"][:3], expected) if expected else None,
+            "reranked_top3": coverage(reranked[:3], expected) if expected else None,
             "hybrid": coverage(r["sources"][: retrieval.TOP_K], expected) if expected else None,
+            "reranked": coverage(reranked, expected) if expected else None,
+            **path_summary(r),
             "cited_expected": coverage(cited_hits, expected) if expected else None,
             "accepted": bool(r["claims"]),
             "reason": r["reason"],
@@ -72,10 +82,16 @@ def evaluate():
         "chunks": sum(d["pieces"] for d in docs),
         "embedding": EMBED,
         "generator": CHAT,
+        "reranker": CHAT,
         "k": retrieval.TOP_K,
         "positives": len(pos),
         "vector_hits": sum(r["vector"] for r in pos),
+        "hybrid_top3": sum(r["hybrid_top3"] for r in pos),
+        "reranked_top3": sum(r["reranked_top3"] for r in pos),
         "hybrid_hits": sum(r["hybrid"] for r in pos),
+        "reranked_hits": sum(r["reranked"] for r in pos),
+        "expanded": sum("expand" in r["route"] for r in results),
+        "corrected": sum("correct" in r["route"] for r in results),
         "answers": sum(r["accepted"] for r in pos),
         "expected_citations": sum(r["cited_expected"] for r in pos),
         "negatives": len(neg),
@@ -115,6 +131,7 @@ def scenarios():
         record = {
             **case,
             "mode": r["mode"],
+            **path_summary(r),
             "reason": r["reason"],
             "notice": r["notice"],
             "answer": references,
@@ -130,6 +147,7 @@ def scenarios():
     return {
         "documents": len(keys),
         "model": CHAT,
+        "reranker": CHAT,
         "embedding": EMBED,
         "all_locators_valid": all(r["anchors"] for r in results),
         "examples": results,

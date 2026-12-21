@@ -28,6 +28,19 @@ def preserve_variant(text, quote):
     return text
 
 
+def ambiguous_variant(text, passage, start, end):
+    """A pronoun can refer to a variant introduced in the previous sentence."""
+    quote = passage[start:end]
+    if not re.search(r"\bit\s+(?:improves|reduces|outperforms|beats|surpasses)\b", quote, re.I):
+        return False
+    context = passage[max(0, start - 260) : start]
+    for match in VARIANT.finditer(context):
+        variant, base = match[0], re.escape(match[1])
+        if re.search(r"\b(?:vanilla|standard|original|baseline)\s+" + base + r"\b", quote, re.I):
+            return variant.casefold() not in text.casefold()
+    return False
+
+
 TRAINING = re.compile(
     r"optimi[sz]er|(?:pre|re)?train(?:ing)?\b|tun(?:ing|e)|learning rate|batch size|"
     r"weight decay|hyperparameters?|regulari[sz]ation|warmup|gradients?|dropout",
@@ -231,6 +244,31 @@ SAVINGS = re.compile(
     r"cut\w*|reduction|efficient\w*|эконом\w*|сниж\w*|уменьш\w*|вмещ\w*)\b",
     re.I,
 )
+
+
+def spans(text):
+    """Sentence-like spans with exact offsets in the normalized PDF passage."""
+    left = 0
+    while left < len(text):
+        end = min(left + 405, len(text))
+        cut = re.search(r'[.!?][”")\]]?\s+(?=[А-ЯЁA-Z0-9«“])', text[left:end])
+        if cut:
+            end = left + cut.end()
+        elif end < len(text):
+            split = text.rfind(" ", left + 280, end)
+            if split != -1:
+                end = split + 1
+        value = text[left:end]
+        if value.strip():
+            yield left + len(value) - len(value.lstrip()), left + len(value.rstrip())
+        left = end
+
+
+def budget_evidence(question, hits):
+    """Apply the same sentence-level eligibility check as the advice generator."""
+    candidates = (h["text"][begin:end] for h in hits for begin, end in spans(h["text"]))
+    sentences = {i: s for i, s in enumerate(candidates, 1) if not dense_table(s)}
+    return bool(resource_options(question, sentences)["choice"])
 
 
 def resource_options(question, sentences):
