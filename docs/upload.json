@@ -1,0 +1,145 @@
+{
+  "pdf": "https://aclanthology.org/2026.lrec-1.259.pdf",
+  "sha256": "7eb5de9232278e8b9d37af30f0387f6f218b5e2fbd2a50930c194242bb826582",
+  "model": "gemma4:12b",
+  "system": "Ответь кратко. Приведи точные значения двух метрик из статьи. Если не знаешь, сообщи об этом.",
+  "options": {
+    "temperature": 0,
+    "seed": 37,
+    "num_ctx": 16384,
+    "num_predict": 300
+  },
+  "without_retrieval": [
+    {
+      "question": "Какие Accuracy и Weighted F1 получила mBERT при переносе с газеты Kyym на форумы в статье Bootstrapping NLP for Sakha?",
+      "answer": "В статье «Bootstrapping NLP for Sakha» не указаны точные значения метрик Accuracy и Weighted F1 именно для модели mBERT при переносе с газеты Kyym на форумы. В работе приводятся результаты для других моделей и задач."
+    },
+    {
+      "question": "Какие Accuracy и Weighted F1 получила mBERT при переносе с форумов на газету Kyym в статье Bootstrapping NLP for Sakha?",
+      "answer": "В статье «Bootstrapping NLP for Sakha» указаны следующие значения для mBERT при переносе с форумов на газету Kyym:\n\n*   **Accuracy:** 0.64\n*   **Weighted F1:** 0.63"
+    }
+  ],
+  "before": {
+    "documents": 526,
+    "points": 46560,
+    "cases": [
+      {
+        "question": "Какие Accuracy и Weighted F1 получила mBERT при переносе с газеты Kyym на форумы в статье Bootstrapping NLP for Sakha?",
+        "answer": [
+          "В документах нет подтверждённого ответа."
+        ],
+        "pdf_pages": [],
+        "route": [
+          "plan",
+          "search",
+          "rank",
+          "correct",
+          "search",
+          "rank",
+          "empty"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Какие Accuracy и Weighted F1 получила mBERT при переносе с форумов на газету Kyym в статье Bootstrapping NLP for Sakha?",
+        "answer": [
+          "В документах нет подтверждённого ответа."
+        ],
+        "pdf_pages": [],
+        "route": [
+          "plan",
+          "search",
+          "rank",
+          "correct",
+          "search",
+          "rank",
+          "empty"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  "with_pdf": {
+    "documents": 527,
+    "points": 46605,
+    "cases": [
+      {
+        "question": "Какие Accuracy и Weighted F1 получила mBERT при переносе с газеты Kyym на форумы в статье Bootstrapping NLP for Sakha?",
+        "answer": [
+          "mBERT при переносе с газеты Kyym на форумы получил Accuracy 0.468 и Weighted F1 0.433."
+        ],
+        "pdf_pages": [
+          5
+        ],
+        "route": [
+          "plan",
+          "search",
+          "rank",
+          "draft",
+          "check",
+          "answer"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Какие Accuracy и Weighted F1 получила mBERT при переносе с форумов на газету Kyym в статье Bootstrapping NLP for Sakha?",
+        "answer": [
+          "При переносе с форумов на газету Kyym mBERT показал Accuracy 0.256 и Weighted F1 0.249."
+        ],
+        "pdf_pages": [
+          5
+        ],
+        "route": [
+          "plan",
+          "search",
+          "rank",
+          "draft",
+          "check",
+          "answer"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  "after_removal": {
+    "documents": 526,
+    "points": 46560,
+    "cases": [
+      {
+        "question": "Какие Accuracy и Weighted F1 получила mBERT при переносе с газеты Kyym на форумы в статье Bootstrapping NLP for Sakha?",
+        "answer": [
+          "В документах нет подтверждённого ответа."
+        ],
+        "pdf_pages": [],
+        "route": [
+          "plan",
+          "search",
+          "rank",
+          "correct",
+          "search",
+          "rank",
+          "empty"
+        ],
+        "ok": true
+      },
+      {
+        "question": "Какие Accuracy и Weighted F1 получила mBERT при переносе с форумов на газету Kyym в статье Bootstrapping NLP for Sakha?",
+        "answer": [
+          "В документах нет подтверждённого ответа."
+        ],
+        "pdf_pages": [],
+        "route": [
+          "plan",
+          "search",
+          "rank",
+          "correct",
+          "search",
+          "rank",
+          "empty"
+        ],
+        "ok": true
+      }
+    ]
+  },
+  "ok": true
+}

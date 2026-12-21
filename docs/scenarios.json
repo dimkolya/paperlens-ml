@@ -60,7 +60,7 @@
       "anchors": true,
       "distinct_papers": 3,
       "candidates": 24,
-      "total_ms": 11045
+      "total_ms": 11862
     },
     {
       "question": "а если это обучение DiT с нуля на ImageNet?",
@@ -83,24 +83,17 @@
       "answer": [
         {
           "role": "choice",
-          "text": "Начни с AdamW. В работе DiT все модели обучали этим оптимизатором.",
-          "paper": "DiT",
-          "page": 5,
-          "arxiv": "https://arxiv.org/abs/2212.09748v2"
-        },
-        {
-          "role": "setup",
-          "text": "DiT обучали со скоростью обучения 1e-4, без weight decay и батчем 256.",
-          "paper": "DiT",
-          "page": 6,
-          "arxiv": "https://arxiv.org/abs/2212.09748v2"
-        },
-        {
-          "role": "alternative",
-          "text": "На моделях 1.3B–15B лучшее наблюдаемое значение FD-DINO у Muon было на 12.9–19.1% ниже, чем у AdamW.",
+          "text": "Начни с Muon. Он улучшает FD-DINO на 12.9–19.1% по сравнению с AdamW на моделях от 1.3B до 15B параметров.",
           "paper": "DiT Muon",
           "page": 7,
           "arxiv": "https://arxiv.org/abs/2608.20818v3"
+        },
+        {
+          "role": "setup",
+          "text": "DiT обучали батчами по 256 со скоростью 1e-4 без weight decay.",
+          "paper": "DiT",
+          "page": 6,
+          "arxiv": "https://arxiv.org/abs/2212.09748v2"
         },
         {
           "role": "check",
@@ -115,7 +108,7 @@
       "anchors": true,
       "distinct_papers": 2,
       "candidates": 20,
-      "total_ms": 11390
+      "total_ms": 11188
     },
     {
       "question": "а если это текстовая диффузия?",
@@ -156,7 +149,7 @@
       "anchors": true,
       "distinct_papers": 2,
       "candidates": 20,
-      "total_ms": 9644
+      "total_ms": 10362
     },
     {
       "question": "а если у меня 12 ГБ?",
@@ -180,7 +173,7 @@
       "anchors": true,
       "distinct_papers": 0,
       "candidates": 21,
-      "total_ms": 6687
+      "total_ms": 6788
     },
     {
       "question": "какой оптимизатор лучше взять для дообучения SDXL через LoRA на одной видеокарте?",
@@ -213,7 +206,7 @@
       "anchors": true,
       "distinct_papers": 1,
       "candidates": 21,
-      "total_ms": 11804
+      "total_ms": 11797
     },
     {
       "question": "Хочу генерировать картинки в SDXL за 4 шага. Что выбрать?",
@@ -260,7 +253,7 @@
       "anchors": true,
       "distinct_papers": 1,
       "candidates": 20,
-      "total_ms": 10716
+      "total_ms": 10842
     },
     {
       "question": "Как поэкономнее дообучить LLM, если очень мало видеопамяти?",
@@ -300,7 +293,7 @@
       "anchors": true,
       "distinct_papers": 2,
       "candidates": 22,
-      "total_ms": 10982
+      "total_ms": 11509
     },
     {
       "question": "Как лучше искать по моей базе документов для RAG, если там куча артикулов?",
@@ -347,7 +340,7 @@
       "anchors": true,
       "distinct_papers": 3,
       "candidates": 21,
-      "total_ms": 10640
+      "total_ms": 11294
     },
     {
       "question": "Что лучше для предсказания оттока на небольшой таблице с категориями, нейронная сеть или бустинг?",
@@ -380,7 +373,7 @@
       "anchors": true,
       "distinct_papers": 1,
       "candidates": 21,
-      "total_ms": 9981
+      "total_ms": 10365
     },
     {
       "question": "Стоит ли взять Muon вместо AdamW для обучения генератора изображений?",
@@ -413,7 +406,7 @@
       "anchors": true,
       "distinct_papers": 1,
       "candidates": 22,
-      "total_ms": 10550
+      "total_ms": 10818
     },
     {
       "question": "Каким шампунем лучше мыть кота?",
@@ -432,7 +425,7 @@
       "anchors": true,
       "distinct_papers": 0,
       "candidates": 15,
-      "total_ms": 163
+      "total_ms": 178
     }
   ]
 }

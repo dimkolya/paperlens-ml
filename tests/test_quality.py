@@ -121,11 +121,18 @@ class CitationTests(unittest.TestCase):
         self.assertEqual("", evidence.memory_note("На 48 ГБ?", [claim]))
         self.assertFalse(evidence.memory_question("Что такое разделение на батчи?"))
 
-    def test_short_answer_keeps_experiment_code(self):
-        hit = dict(row("Note", text="Run identifier: LARCH-472."), id=1)
+    def test_short_answer_keeps_dataset_name(self):
+        hit = dict(row("Dataset", text="We evaluate on CIFAR-100."), id=1)
         lookup, _ = answers.evidence_table([hit])
-        data = {"claims": [{"evidence": 1, "text": "Код запуска LARCH-472"}]}
-        self.assertEqual(answers.verify(data, lookup)[0]["text"], "Код запуска LARCH-472.")
+        data = {"claims": [{"evidence": 1, "text": "Набор данных CIFAR-100"}]}
+        self.assertEqual(answers.verify(data, lookup)[0]["text"], "Набор данных CIFAR-100.")
+
+    def test_table_citation_stops_before_continuation_of_other_column(self):
+        caption = "Model Precision Recall TF-IDF 0.815 0.632 Table 2: Performance (test set)."
+        continuation = "the validation split contained other examples."
+        text = f"Results. {caption} {continuation}"
+        spans = [text[start:end] for start, end in evidence.spans(text)]
+        self.assertEqual(spans, ["Results.", caption, continuation])
 
     def test_limit_is_not_rounded_up(self):
         sentences = {
@@ -180,9 +187,9 @@ class CitationTests(unittest.TestCase):
         )
 
     def test_identifier_cannot_be_invented_or_truncated(self):
-        self.assertTrue(evidence.literal("LARCH-472.", "Run identifier: LARCH-472."))
-        self.assertFalse(evidence.literal("LARCH-47", "Run identifier: LARCH-472."))
-        self.assertFalse(evidence.literal("LARCH-472", "Batch number 472."))
+        self.assertTrue(evidence.literal("CIFAR-100.", "Dataset: CIFAR-100."))
+        self.assertFalse(evidence.literal("CIFAR-10", "Dataset: CIFAR-100."))
+        self.assertFalse(evidence.literal("CIFAR-100", "Sample size 100."))
 
     def test_negated_comparison_keeps_the_subject(self):
         quote = "No alternative beats it on TestSet."

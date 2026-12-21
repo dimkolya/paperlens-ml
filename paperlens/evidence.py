@@ -251,7 +251,16 @@ def spans(text):
     left = 0
     while left < len(text):
         end = min(left + 405, len(text))
-        cut = re.search(r'[.!?][”")\]]?\s+(?=[А-ЯЁA-Z0-9«“])', text[left:end])
+        window = text[left:end]
+        cut = re.search(r'[.!?][”")\]]?\s+(?=[А-ЯЁA-Z0-9«“])', window)
+        # PDF extraction may put a lowercase continuation of another column
+        # immediately after a caption. Keep the table, but stop at its caption.
+        caption = re.search(
+            r"\b(?:Table|Figure|Таблица|Рисунок)\s+\d+:\s+[^.!?]+\.\s+(?=[а-яёa-z])",
+            window,
+        )
+        if caption and (not cut or caption.end() < cut.end()):
+            cut = caption
         if cut:
             end = left + cut.end()
         elif end < len(text):

@@ -239,8 +239,14 @@ async function ask(value) {
     focusQuestion()
     return
   }
-  if (connectionError) {
-    await refresh()
+  // Enter can arrive while the initial library status is still in flight.
+  if (connectionError || !docs.length) {
+    setBusy(true)
+    try {
+      await refresh()
+    } finally {
+      setBusy(false)
+    }
     if (connectionError) {
       stats()
       return
