@@ -1,12 +1,14 @@
 """Ollama transport. No proxy and no remote model endpoints."""
 
 import json
+from contextlib import contextmanager
+from contextvars import ContextVar
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
 
 import numpy as np
 
-from .settings import CHAT, EMBED, EMBED_DIM, OLLAMA
+from .settings import CHAT, CONTEXT, EMBED, EMBED_DIM, OLLAMA, THINK
 
 
 class ModelError(RuntimeError):
@@ -33,9 +35,25 @@ def status():
     try:
         names = {m["name"] for m in request("tags", timeout=3).get("models", [])}
         missing = [m for m in (CHAT, EMBED) if m not in names]
-        return dict(ready=not missing, chat=CHAT, embedding=EMBED, missing=missing, running=True)
+        return dict(
+            ready=not missing,
+            chat=CHAT,
+            embedding=EMBED,
+            context=CONTEXT,
+            thinking=THINK,
+            missing=missing,
+            running=True,
+        )
     except ModelError:
-        return dict(ready=False, chat=CHAT, embedding=EMBED, missing=[], running=False)
+        return dict(
+            ready=False,
+            chat=CHAT,
+            embedding=EMBED,
+            context=CONTEXT,
+            thinking=THINK,
+            missing=[],
+            running=False,
+        )
 
 
 def embed(texts):
@@ -83,19 +101,68 @@ def unload():
     return stopped
 
 
-def generate(system, prompt, schema, budget=680):
+_usage = ContextVar("paperlens_usage", default=None)
+
+
+@contextmanager
+def measure():
+    """Only numeric counts and flags leave the model client. Isolate concurrent requests."""
+    stats = dict(context=CONTEXT, calls=0, thinking_calls=0, max_prompt=0, max_total=0, truncated=0)
+    token = _usage.set(stats)
+    try:
+        yield stats
+    finally:
+        _usage.reset(token)
+
+
+def generation_options(budget, thinking):
+    return {
+        "temperature": 1.0 if thinking else 0,
+        "seed": 37,
+        "num_ctx": CONTEXT,
+        "num_predict": budget + 6144 if thinking else budget,
+    }
+
+
+def generate(system, prompt, schema, budget=680, *, reason=False):
+    """Reason during synthesis. Short extraction, ranking and validation calls stay deterministic."""
+    thinking = reason and THINK
+    if thinking:
+        system += (
+            "\nUse brief reasoning. Aim to finish reasoning in 500 tokens and return compact JSON."
+        )
     args = {
         "model": CHAT,
         "stream": False,
         "keep_alive": "3m",
         "format": schema,
-        "options": {"temperature": 0, "seed": 37, "num_ctx": 16384, "num_predict": budget},
+        "options": generation_options(budget, thinking),
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
     }
-    if CHAT.startswith("gemma4:"):
-        args["think"] = False
-    response = request("chat", args)
-    try:
-        return json.loads(response["message"]["content"])
-    except (ValueError, KeyError, TypeError) as exc:
-        raise ModelError("Модель не завершила ответ. Попробуйте сократить вопрос.") from exc
+    if THINK:
+        args["think"] = thinking
+    # A long analysis can consume the whole generation allowance. Never parse a partial answer.
+    for attempt in range(2 if thinking else 1):
+        response = request("chat", args, timeout=300 if thinking else 180)
+        message = response.get("message") or {}
+        truncated = response.get("done_reason") == "length"
+        usage = _usage.get()
+        if usage is not None:
+            incoming = response.get("prompt_eval_count", 0)
+            total = incoming + response.get("eval_count", 0)
+            usage["calls"] += 1
+            usage["thinking_calls"] += int(bool(message.get("thinking")))
+            usage["max_prompt"] = max(usage["max_prompt"], incoming)
+            usage["max_total"] = max(usage["max_total"], total)
+            usage["truncated"] += int(truncated)
+        if not truncated:
+            try:
+                return json.loads(message.get("content", ""))
+            except (ValueError, TypeError):
+                pass
+        if not attempt and thinking:
+            args["options"]["seed"] = 71
+            args["messages"][0]["content"] = (
+                system + "\nBe concise and return the requested JSON promptly."
+            )
+    raise ModelError("Модель не завершила ответ. Попробуйте уточнить вопрос.")

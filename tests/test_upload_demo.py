@@ -7,6 +7,21 @@ from demo import check_upload as demo
 
 
 class UploadDemoTests(unittest.TestCase):
+    def test_direct_control_does_not_log_private_reasoning_or_partial_data(self):
+        with (
+            patch.object(demo.models, "THINK", True),
+            patch.object(
+                demo.models,
+                "request",
+                return_value={"message": {"thinking": "private", "content": "final"}},
+            ) as send,
+        ):
+            self.assertEqual(demo.direct("gemma4:12b", "question"), "final")
+            self.assertTrue(send.call_args.args[1]["think"])
+            send.return_value["done_reason"] = "length"
+            with self.assertRaises(RuntimeError):
+                demo.direct("gemma4:12b", "question")
+
     def test_existing_copy_never_deleted(self):
         with patch.object(demo, "api", return_value={"key": demo.SHA256, "created": False}) as api:
             with self.assertRaises(RuntimeError), demo.uploaded(b"sample"):

@@ -1,5 +1,5 @@
 import { $, tag, button, link, modal, parts, count, time, fileURL } from './ui.js'
-import { references, locationLabel } from './citations.js'
+import { references, locationLabel, quoteParts } from './citations.js'
 
 function bibTitle(hit) {
   return hit.arxiv ? hit.title : hit.filename
@@ -16,10 +16,11 @@ function excerpt(hit, claim) {
   if (!claim) {
     p.textContent = hit.text
   } else {
-    const before = tag('span', 'context-text', hit.text.slice(0, claim.start))
-    const after = tag('span', 'context-text', hit.text.slice(claim.end))
+    const [left, quote, right] = quoteParts(hit.text, claim)
+    const before = tag('span', 'context-text', left)
+    const after = tag('span', 'context-text', right)
     before.hidden = after.hidden = true
-    p.append(before, tag('mark', '', hit.text.slice(claim.start, claim.end)), after)
+    p.append(before, tag('mark', '', quote), after)
     if (before.textContent || after.textContent) {
       const toggle = button('Показать контекст', 'inlink', () => {
         before.hidden = after.hidden = !before.hidden
@@ -134,6 +135,18 @@ function explain(r) {
   if (r.reviewed) item('После ранжирования', parts(r.reviewed.length) + ' из ' + r.sources.length)
   item('Проходов поиска', String(r.rounds))
   item('Ранжирование и ответ', r.model)
+  if (r.usage?.calls) {
+    const { thinking_calls: thinking, max_prompt: prompt, max_total: total, context } = r.usage
+    item('Рассуждение Gemma', thinking ? 'Использовано' : 'Не использовано')
+    if (r.usage.truncated) {
+      item('Прервано по лимиту генерации', String(r.usage.truncated))
+    }
+    item('Самый длинный вход', prompt.toLocaleString('ru-RU') + ' токенов')
+    item(
+      'Вход и генерация за один вызов',
+      'До ' + total.toLocaleString('ru-RU') + ' из ' + context.toLocaleString('ru-RU') + ' токенов'
+    )
+  }
   steps.append(stats)
   const searches = [
     r.english,

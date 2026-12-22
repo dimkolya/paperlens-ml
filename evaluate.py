@@ -25,7 +25,11 @@ def evidence_matches(result):
 
 
 def path_summary(result):
-    return {"route": [x["state"] for x in result["flow"]], "rounds": result["rounds"]}
+    return {
+        "route": [x["state"] for x in result["flow"]],
+        "rounds": result["rounds"],
+        "usage": result["usage"],
+    }
 
 
 def evaluate():
@@ -162,17 +166,22 @@ def vector_recall():
     }
 
 
-def scenarios():
-    """Publish only the explicit prompts, final advice and versioned links. No uploaded text."""
+def scenarios(name="scenarios"):
+    """Publish only explicit prompts, final answers and versioned links. No uploaded text."""
     library.initialize()
     keys = {d["key"] for d in library.listing() if d["builtin"]}
     if keys != {p["sha256"] for p in CATALOG}:
         raise SystemExit("Для теста нужна полная коллекция. Запустите Setup.cmd.")
     index = retrieval.current_index(builtin_only=True)
-    examples = json.loads((ROOT / "tests/scenarios.json").read_text(encoding="utf-8"))
+    examples = json.loads((ROOT / "tests" / f"{name}.json").read_text(encoding="utf-8"))
     results = []
+    previous_works = {}
     for case in examples:
-        r = answers.respond(case["question"], keys, index=index, previous=case.get("previous", ""))
+        previous = case.get("previous", "")
+        names = previous_works.get(previous, [])
+        r = answers.respond(
+            case["question"], keys, index=index, previous=previous, hint="\n".join(names)[:540]
+        )
         references = []
         for c in r["claims"]:
             h = r["sources"][c["source"] - 1]
@@ -201,6 +210,10 @@ def scenarios():
             "candidates": len(r["sources"]),
             "total_ms": r["total_ms"],
         }
+        if names:
+            record["previous_works"] = names
+        if r["mode"] == "overview":
+            previous_works[r["question"]] = list(dict.fromkeys(c["paper"] for c in references))
         results.append(record)
         print(r["question"], record["mode"], r["reason"] or record["distinct_papers"], flush=True)
     return {
@@ -224,12 +237,17 @@ if __name__ == "__main__":
         "--scenarios", action="store_true", help="Run the separate advice examples."
     )
     reports.add_argument(
+        "--overviews", action="store_true", help="Run the separate multi-paper survey examples."
+    )
+    reports.add_argument(
         "--vectors", action="store_true", help="Compare Qdrant retrieval with exact search."
     )
     args = parser.parse_args()
     report, name = evaluate, "evaluation"
     if args.scenarios:
         report, name = scenarios, "scenarios"
+    elif args.overviews:
+        report, name = (lambda: scenarios("overviews")), "overviews"
     elif args.vectors:
         report, name = vector_recall, "vectors"
     output = args.out or DATA / f"{name}.json"

@@ -1,0 +1,621 @@
+{
+  "documents": 1243,
+  "model": "gemma4:12b",
+  "reranker": "gemma4:12b",
+  "embedding": "embeddinggemma:300m",
+  "vector_db": "Qdrant 1.21.0",
+  "neighbors": 512,
+  "hnsw_ef": 2048,
+  "all_locators_valid": true,
+  "examples": [
+    {
+      "question": "какие виды Linear Attention бывают?",
+      "mode": "overview",
+      "route": [
+        "plan",
+        "search",
+        "rank",
+        "expand",
+        "search",
+        "rank",
+        "draft",
+        "check",
+        "answer"
+      ],
+      "rounds": 2,
+      "usage": {
+        "context": 32768,
+        "calls": 9,
+        "thinking_calls": 1,
+        "max_prompt": 4204,
+        "max_total": 7484,
+        "truncated": 0
+      },
+      "reason": null,
+      "notice": "",
+      "answer": [
+        {
+          "role": "fact",
+          "text": "Linear Transformer выражает самовнимание как линейное скалярное произведение карт признаков ядра.",
+          "paper": "Linear Transformer",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2006.16236v3"
+        },
+        {
+          "role": "fact",
+          "text": "Performer аппроксимирует ядра softmax с помощью подхода FAVOR+ на основе положительных ортогональных случайных признаков.",
+          "paper": "Performer",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2009.14794v4"
+        },
+        {
+          "role": "fact",
+          "text": "Random Feature Attention использует методы случайных признаков для аппроксимации функции softmax и добавляет гейт для акцента на недавних данных.",
+          "paper": "Random Feature Attention",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2103.02143v2"
+        },
+        {
+          "role": "fact",
+          "text": "GLA расширяет алгоритм линейного внимания, используя гейты, зависящие от данных.",
+          "paper": "GLA",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2312.06635v6"
+        },
+        {
+          "role": "fact",
+          "text": "DeltaNet заменяет аддитивное обновление в линейных трансформерах правилом дельты.",
+          "paper": "DeltaNet",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2406.06484v6"
+        },
+        {
+          "role": "fact",
+          "text": "Integral DeltaNet поддерживает два рекуррентных состояния и комбинирует их для доступа к информации на разных временных отрезках.",
+          "paper": "Integral DeltaNet",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2611.32063v1"
+        }
+      ],
+      "follow_up": "",
+      "limitation": "",
+      "anchors": true,
+      "distinct_papers": 6,
+      "candidates": 22,
+      "total_ms": 40752
+    },
+    {
+      "question": "Какие существуют разновидности линейного внимания?",
+      "mode": "overview",
+      "route": [
+        "plan",
+        "search",
+        "rank",
+        "expand",
+        "search",
+        "rank",
+        "draft",
+        "check",
+        "answer"
+      ],
+      "rounds": 2,
+      "usage": {
+        "context": 32768,
+        "calls": 8,
+        "thinking_calls": 1,
+        "max_prompt": 4008,
+        "max_total": 7090,
+        "truncated": 0
+      },
+      "reason": null,
+      "notice": "",
+      "answer": [
+        {
+          "role": "fact",
+          "text": "Линейное внимание вычисляет самовнимание как скалярное произведение карт признаков ядра, используя ассоциативность матричного умножения для снижения сложности.",
+          "paper": "Linear Transformer",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2006.16236v3"
+        },
+        {
+          "role": "fact",
+          "text": "Performer аппроксимирует ядра softmax с помощью подхода FAVOR+, использующего положительные ортогональные случайные признаки.",
+          "paper": "Performer",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2009.14794v4"
+        },
+        {
+          "role": "fact",
+          "text": "DeltaNet заменяет аддитивное обновление в линейных трансформерах правилом дельты для улучшения ассоциативного запоминания.",
+          "paper": "DeltaNet",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2406.06484v6"
+        },
+        {
+          "role": "fact",
+          "text": "Gated DeltaNet-2 разделяет роли записи и стирания данных с помощью независимых канальных гейтов.",
+          "paper": "Gated DeltaNet-2",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2605.22791v2"
+        },
+        {
+          "role": "fact",
+          "text": "Log-Linear Attention заменяет скрытое состояние фиксированного размера на набор состояний, растущий логарифмически.",
+          "paper": "Log-Linear Attention",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2506.04761v3"
+        },
+        {
+          "role": "fact",
+          "text": "Kalman Delta Networks использует линейно-гауссовскую модель состояния, чтобы балансировать накопленные данные и надежность новых наблюдений через коэффициент усиления Калмана.",
+          "paper": "Kalman Delta Networks",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2609.07816v3"
+        }
+      ],
+      "follow_up": "",
+      "limitation": "",
+      "anchors": true,
+      "distinct_papers": 6,
+      "candidates": 22,
+      "total_ms": 34927
+    },
+    {
+      "question": "Какие бывают способы маршрутизации в моделях Mixture of Experts?",
+      "mode": "overview",
+      "route": [
+        "plan",
+        "search",
+        "rank",
+        "expand",
+        "search",
+        "rank",
+        "draft",
+        "check",
+        "answer"
+      ],
+      "rounds": 2,
+      "usage": {
+        "context": 32768,
+        "calls": 9,
+        "thinking_calls": 1,
+        "max_prompt": 4489,
+        "max_total": 7496,
+        "truncated": 0
+      },
+      "reason": null,
+      "notice": "",
+      "answer": [
+        {
+          "role": "fact",
+          "text": "Top-K Routing использует гейт для выбора экспертов с наивысшими вероятностями для каждого входного токена.",
+          "paper": "Mod-Squad",
+          "page": 3,
+          "arxiv": "https://arxiv.org/abs/2212.08066v1"
+        },
+        {
+          "role": "fact",
+          "text": "Expert-Choice Routing меняет логику так, что каждый эксперт сам выбирает наиболее подходящие ему токены.",
+          "paper": "Mixture of Sparse Attention",
+          "page": 13,
+          "arxiv": "https://arxiv.org/abs/2505.00315v1"
+        },
+        {
+          "role": "fact",
+          "text": "Soft MoE использует мягкое назначение, передавая экспертам взвешенные комбинации всех входных токенов.",
+          "paper": "Vision MoE Routing",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2401.15969v2"
+        },
+        {
+          "role": "fact",
+          "text": "DeepSeekMoE сегментирует экспертов на группы для гибкой активации и выделяет общих экспертов для хранения общих знаний.",
+          "paper": "DeepSeekMoE",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2401.06066v1"
+        },
+        {
+          "role": "fact",
+          "text": "Mixed Routing задействует одного общего эксперта для всех данных и выбирает одного из нескольких специализированных экспертов по правилу top-k.",
+          "paper": "Hunyuan-Large",
+          "page": 5,
+          "arxiv": "https://arxiv.org/abs/2411.02265v3"
+        }
+      ],
+      "follow_up": "",
+      "limitation": "",
+      "anchors": true,
+      "distinct_papers": 5,
+      "candidates": 22,
+      "total_ms": 34397
+    },
+    {
+      "question": "Какие бывают оптимизаторы для обучения нейросетей?",
+      "mode": "overview",
+      "route": [
+        "plan",
+        "search",
+        "rank",
+        "expand",
+        "search",
+        "rank",
+        "draft",
+        "check",
+        "answer"
+      ],
+      "rounds": 2,
+      "usage": {
+        "context": 32768,
+        "calls": 8,
+        "thinking_calls": 1,
+        "max_prompt": 4401,
+        "max_total": 8567,
+        "truncated": 0
+      },
+      "reason": null,
+      "notice": "",
+      "answer": [
+        {
+          "role": "fact",
+          "text": "Adam использует адаптивные оценки нижних моментов для оптимизации градиентов первого порядка.",
+          "paper": "Adam",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/1412.6980v9"
+        },
+        {
+          "role": "fact",
+          "text": "AdamW отделяет вейт-дикей от шагов оптимизации, чтобы корректно применять регуляризацию.",
+          "paper": "AdamW",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/1711.05101v3"
+        },
+        {
+          "role": "fact",
+          "text": "K-FAC аппроксимирует натуральный градиентный спуск через факторизованную матрицу информации Фишера.",
+          "paper": "K-FAC",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/1503.05671v7"
+        },
+        {
+          "role": "fact",
+          "text": "Sophia использует легкую оценку диагональной матрицы Гессиана в качестве прекондиционера.",
+          "paper": "Sophia",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2305.14342v4"
+        },
+        {
+          "role": "fact",
+          "text": "Lookahead обновляет два набора весов и выбирает направление поиска на основе быстрых весов.",
+          "paper": "Lookahead",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/1907.08610v2"
+        }
+      ],
+      "follow_up": "",
+      "limitation": "",
+      "anchors": true,
+      "distinct_papers": 5,
+      "candidates": 22,
+      "total_ms": 45304
+    },
+    {
+      "question": "Какие бывают способы ускорить сэмплирование диффузионных моделей?",
+      "mode": "overview",
+      "route": [
+        "plan",
+        "search",
+        "rank",
+        "expand",
+        "search",
+        "rank",
+        "draft",
+        "check",
+        "answer"
+      ],
+      "rounds": 2,
+      "usage": {
+        "context": 32768,
+        "calls": 8,
+        "thinking_calls": 1,
+        "max_prompt": 4306,
+        "max_total": 10391,
+        "truncated": 0
+      },
+      "reason": null,
+      "notice": "",
+      "answer": [
+        {
+          "role": "fact",
+          "text": "DDIM заменяет марковский процесс на немарковский, чтобы генерировать образцы детерминированным способом.",
+          "paper": "DDIM",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2010.02502v4"
+        },
+        {
+          "role": "fact",
+          "text": "Progressive Distillation дистиллирует многошаговый семплер в новую модель, чтобы сокращать количество шагов в два раза на каждом этапе.",
+          "paper": "Progressive Distillation",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2202.00512v2"
+        },
+        {
+          "role": "fact",
+          "text": "DPM-Solver аналитически вычисляет линейную часть решения вместо использования стандартных решателей дифференциальных уравнений.",
+          "paper": "DPM-Solver",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2206.00927v3"
+        },
+        {
+          "role": "fact",
+          "text": "DEIS использует экспоненциальный интегратор для дискретизации дифференциальных уравнений, чтобы уменьшить ошибку дискретизации.",
+          "paper": "DEIS",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2204.13902v4"
+        },
+        {
+          "role": "fact",
+          "text": "ToMeSD ускоряет модель, объединяя избыточные токены в процессе генерации.",
+          "paper": "ToMeSD",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2303.17604v1"
+        },
+        {
+          "role": "fact",
+          "text": "DMD превращает диффузионную модель в одношаговый генератор изображений через сопоставление распределений.",
+          "paper": "DMD",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2311.18828v4"
+        }
+      ],
+      "follow_up": "",
+      "limitation": "",
+      "anchors": true,
+      "distinct_papers": 6,
+      "candidates": 22,
+      "total_ms": 56632
+    },
+    {
+      "question": "Какие виды позиционных кодировок бывают в трансформерах?",
+      "mode": "overview",
+      "route": [
+        "plan",
+        "search",
+        "rank",
+        "expand",
+        "search",
+        "rank",
+        "draft",
+        "check",
+        "answer"
+      ],
+      "rounds": 2,
+      "usage": {
+        "context": 32768,
+        "calls": 8,
+        "thinking_calls": 1,
+        "max_prompt": 4333,
+        "max_total": 4754,
+        "truncated": 0
+      },
+      "reason": null,
+      "notice": "",
+      "answer": [
+        {
+          "role": "fact",
+          "text": "Позиционное кодирование вносит информацию об абсолютном или относительном положении токенов, чтобы модель могла учитывать порядок последовательности без использования рекурсии или свертки.",
+          "paper": "Transformer",
+          "page": 6,
+          "arxiv": "https://arxiv.org/abs/1706.03762v7"
+        },
+        {
+          "role": "fact",
+          "text": "Синусоидальное позиционное кодирование добавляет к эмбеддингам слов периодические функции синуса и косинуса для передачи абсолютной позиции.",
+          "paper": "Long Context Survey",
+          "page": 12,
+          "arxiv": "https://arxiv.org/abs/2503.17407v2"
+        },
+        {
+          "role": "fact",
+          "text": "Обучаемые позиционные эмбеддинги представляют значения для каждой позиции как параметры, которые оптимизируются вместе с весами сети.",
+          "paper": "Long Context Survey",
+          "page": 12,
+          "arxiv": "https://arxiv.org/abs/2503.17407v2"
+        },
+        {
+          "role": "fact",
+          "text": "Относительные позиционные кодировки расширяют механизм self-attention, чтобы эффективно учитывать расстояния между элементами последовательности.",
+          "paper": "Relative Position Representations",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/1803.02155v2"
+        },
+        {
+          "role": "fact",
+          "text": "Ротационное позиционное кодирование (RoPE) использует матрицу поворота для кодирования абсолютной позиции и одновременно включает явную относительную зависимость в формулу self-attention.",
+          "paper": "RoFormer",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2104.09864v5"
+        },
+        {
+          "role": "fact",
+          "text": "Кодировка ALiBi использует специфичный для каждой головы скаляр для управления механизмом внимания.",
+          "paper": "Repeat After Me",
+          "page": 12,
+          "arxiv": "https://arxiv.org/abs/2402.01032v2"
+        },
+        {
+          "role": "fact",
+          "text": "Отсутствие позиционного кодирования (NoPE) исключает явные признаки позиции, полагаясь на способность модели самостоятельно выучивать порядок токенов.",
+          "paper": "Long Context Survey",
+          "page": 12,
+          "arxiv": "https://arxiv.org/abs/2503.17407v2"
+        }
+      ],
+      "follow_up": "",
+      "limitation": "",
+      "anchors": true,
+      "distinct_papers": 5,
+      "candidates": 22,
+      "total_ms": 21521
+    },
+    {
+      "previous": "какие виды Linear Attention бывают?",
+      "question": "А какие из них используют забывание?",
+      "mode": "overview",
+      "route": [
+        "plan",
+        "search",
+        "rank",
+        "expand",
+        "search",
+        "rank",
+        "draft",
+        "check",
+        "answer"
+      ],
+      "rounds": 2,
+      "usage": {
+        "context": 32768,
+        "calls": 8,
+        "thinking_calls": 1,
+        "max_prompt": 4376,
+        "max_total": 8980,
+        "truncated": 0
+      },
+      "reason": null,
+      "notice": "",
+      "answer": [
+        {
+          "role": "fact",
+          "text": "Random Feature Attention использует опциональный гейт, чтобы добавить акцент на недавних данных.",
+          "paper": "Random Feature Attention",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2103.02143v2"
+        },
+        {
+          "role": "fact",
+          "text": "GLA применяет 2D гейт, который изменяется во времени и управляет обновлением скрытого состояния.",
+          "paper": "GLA",
+          "page": 4,
+          "arxiv": "https://arxiv.org/abs/2312.06635v6"
+        }
+      ],
+      "follow_up": "",
+      "limitation": "",
+      "anchors": true,
+      "distinct_papers": 2,
+      "candidates": 19,
+      "total_ms": 44648,
+      "previous_works": [
+        "Linear Transformer",
+        "Performer",
+        "Random Feature Attention",
+        "GLA",
+        "DeltaNet",
+        "Integral DeltaNet"
+      ]
+    },
+    {
+      "question": "Какие виды Linear Attention бывают?",
+      "mode": "overview",
+      "route": [
+        "plan",
+        "search",
+        "rank",
+        "expand",
+        "search",
+        "rank",
+        "draft",
+        "check",
+        "answer"
+      ],
+      "rounds": 2,
+      "usage": {
+        "context": 32768,
+        "calls": 8,
+        "thinking_calls": 1,
+        "max_prompt": 4204,
+        "max_total": 7484,
+        "truncated": 0
+      },
+      "reason": null,
+      "notice": "",
+      "answer": [
+        {
+          "role": "fact",
+          "text": "Linear Transformer выражает самовнимание как линейное скалярное произведение карт признаков ядра.",
+          "paper": "Linear Transformer",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2006.16236v3"
+        },
+        {
+          "role": "fact",
+          "text": "Performer аппроксимирует ядра softmax с помощью подхода FAVOR+ на основе положительных ортогональных случайных признаков.",
+          "paper": "Performer",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2009.14794v4"
+        },
+        {
+          "role": "fact",
+          "text": "Random Feature Attention использует методы случайных признаков для аппроксимации функции softmax и добавляет гейт для акцента на недавних данных.",
+          "paper": "Random Feature Attention",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2103.02143v2"
+        },
+        {
+          "role": "fact",
+          "text": "GLA расширяет алгоритм линейного внимания, используя гейты, зависящие от данных.",
+          "paper": "GLA",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2312.06635v6"
+        },
+        {
+          "role": "fact",
+          "text": "DeltaNet заменяет аддитивное обновление в линейных трансформерах правилом дельты.",
+          "paper": "DeltaNet",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2406.06484v6"
+        },
+        {
+          "role": "fact",
+          "text": "Integral DeltaNet поддерживает два рекуррентных состояния и комбинирует их для доступа к информации на разных временных отрезках.",
+          "paper": "Integral DeltaNet",
+          "page": 1,
+          "arxiv": "https://arxiv.org/abs/2611.32063v1"
+        }
+      ],
+      "follow_up": "",
+      "limitation": "",
+      "anchors": true,
+      "distinct_papers": 6,
+      "candidates": 22,
+      "total_ms": 37495
+    },
+    {
+      "question": "Какие бывают виды волшебного внимания в алгоритме BlueJay-7642?",
+      "mode": "overview",
+      "route": [
+        "plan",
+        "search",
+        "empty"
+      ],
+      "rounds": 1,
+      "usage": {
+        "context": 32768,
+        "calls": 1,
+        "thinking_calls": 0,
+        "max_prompt": 420,
+        "max_total": 515,
+        "truncated": 0
+      },
+      "reason": "low_similarity",
+      "notice": "В документах нет подтверждённого ответа.",
+      "answer": [],
+      "follow_up": "",
+      "limitation": "",
+      "anchors": true,
+      "distinct_papers": 0,
+      "candidates": 16,
+      "total_ms": 919
+    }
+  ]
+}

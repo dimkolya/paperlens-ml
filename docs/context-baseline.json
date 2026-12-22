@@ -1,0 +1,137 @@
+{
+  "revision": "8114e7a9ef5a220394d479f3be32d246a242487b",
+  "model": "gemma4:12b",
+  "embedding": "embeddinggemma:300m",
+  "documents": 526,
+  "question": "какие виды Linear Attention бывают?",
+  "reasoning": false,
+  "mode": "fact",
+  "runs": [
+    {
+      "num_ctx": 16384,
+      "max_prompt": 3994,
+      "max_total": 4036,
+      "truncated": 0,
+      "output": [
+        {
+          "text": "Виды включают Linear Randomized Attention, Linformer и Nyströformer.",
+          "arxiv": "https://arxiv.org/abs/2405.21060v1",
+          "page": 13
+        }
+      ],
+      "stages": [
+        {
+          "schema": "scope",
+          "prompt_tokens": 408,
+          "generated_tokens": 78,
+          "done_reason": "stop"
+        },
+        {
+          "schema": "order",
+          "prompt_tokens": 3754,
+          "generated_tokens": 34,
+          "done_reason": "stop"
+        },
+        {
+          "schema": "claims",
+          "prompt_tokens": 2325,
+          "generated_tokens": 22,
+          "done_reason": "stop"
+        },
+        {
+          "schema": "claims",
+          "prompt_tokens": 2380,
+          "generated_tokens": 22,
+          "done_reason": "stop"
+        },
+        {
+          "schema": "query",
+          "prompt_tokens": 163,
+          "generated_tokens": 14,
+          "done_reason": "stop"
+        },
+        {
+          "schema": "order",
+          "prompt_tokens": 3994,
+          "generated_tokens": 42,
+          "done_reason": "stop"
+        },
+        {
+          "schema": "claims",
+          "prompt_tokens": 2578,
+          "generated_tokens": 30,
+          "done_reason": "stop"
+        },
+        {
+          "schema": "supported",
+          "prompt_tokens": 341,
+          "generated_tokens": 7,
+          "done_reason": "stop"
+        }
+      ]
+    },
+    {
+      "num_ctx": 32768,
+      "max_prompt": 3994,
+      "max_total": 4036,
+      "truncated": 0,
+      "output": [
+        {
+          "text": "Виды включают Linear Randomized Attention, Linformer и Nyströformer.",
+          "arxiv": "https://arxiv.org/abs/2405.21060v1",
+          "page": 13
+        }
+      ],
+      "stages": [
+        {
+          "schema": "scope",
+          "prompt_tokens": 408,
+          "generated_tokens": 78,
+          "done_reason": "stop"
+        },
+        {
+          "schema": "order",
+          "prompt_tokens": 3754,
+          "generated_tokens": 34,
+          "done_reason": "stop"
+        },
+        {
+          "schema": "claims",
+          "prompt_tokens": 2325,
+          "generated_tokens": 22,
+          "done_reason": "stop"
+        },
+        {
+          "schema": "claims",
+          "prompt_tokens": 2380,
+          "generated_tokens": 22,
+          "done_reason": "stop"
+        },
+        {
+          "schema": "query",
+          "prompt_tokens": 163,
+          "generated_tokens": 14,
+          "done_reason": "stop"
+        },
+        {
+          "schema": "order",
+          "prompt_tokens": 3994,
+          "generated_tokens": 42,
+          "done_reason": "stop"
+        },
+        {
+          "schema": "claims",
+          "prompt_tokens": 2578,
+          "generated_tokens": 30,
+          "done_reason": "stop"
+        },
+        {
+          "schema": "supported",
+          "prompt_tokens": 341,
+          "generated_tokens": 7,
+          "done_reason": "stop"
+        }
+      ]
+    }
+  ]
+}

@@ -6,6 +6,7 @@ const reasons = {
   low_similarity: 'Найденные тексты слишком далеки от вопроса.',
   partial: 'Нашлась только часть сведений.',
   comparison: 'Нужны пример применения и сравнение методов.',
+  overview: 'Ищу описания разных подходов в первоисточниках.',
   missing_evidence: 'Первичный поиск не дал прямого подтверждения.',
   memory_limit: 'Не хватает замера памяти для заданных условий.',
   citation: 'Вывод не прошёл проверку по источнику.',
@@ -27,7 +28,7 @@ export function detail(event, result) {
         (event.round === 1 ? 'В первой выборке ' : 'Добавлено ') +
         parts(event.added) +
         '. ' +
-        event.query
+        (event.searches ? 'Ищу определения в первоисточниках.' : event.query)
       )
     case 'rank': {
       const first = event.kept.slice(0, 3).map((id) => result.sources[id - 1])
@@ -46,7 +47,7 @@ export function detail(event, result) {
     case 'correct':
       return (reasons[event.reason] || '') + ' ' + event.query
     case 'draft':
-      return 'Gemma формулирует ответ по выбранным фрагментам. У каждого тезиса свой номер предложения.'
+      return 'Gemma формулирует ответ по выбранным фрагментам и связывает каждый тезис с цитатой.'
     case 'check':
       return event.proposed
         ? 'Подтверждено тезисов — ' +

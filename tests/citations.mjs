@@ -1,6 +1,32 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { plain, references } from '../web/citations.js'
+import { plain, references, quoteParts, followUpTerms } from '../web/citations.js'
+
+test('a follow-up keeps terms from every method in a long overview', () => {
+  const sources = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, short: 'Method' + i }))
+  const claims = sources.map(({ id }) => ({
+    source: id,
+    role: 'fact',
+    text: 'Здесь подробно объясняется принцип. '.repeat(5),
+  }))
+  const terms = followUpTerms({ mode: 'overview', sources, claims })
+  assert.ok(Array.from(terms).length <= 540)
+  assert.deepEqual(
+    terms.split('\n'),
+    sources.map((s) => s.short)
+  )
+  const choice = { role: 'choice', text: 'Мой выбор.' }
+  const setup = { role: 'setup', text: 'Параметры.' }
+  assert.equal(followUpTerms({ mode: 'advice', claims: [choice, setup] }), choice.text)
+  assert.equal(followUpTerms({ mode: 'overview', claims: [] }), '')
+})
+
+test('quote boundaries match Python after and inside supplementary characters', () => {
+  const source = '🦩 Model 🐱. Results.'
+  const pieces = quoteParts(source, { start: 2, end: 10 })
+  assert.deepEqual(pieces, ['🦩 ', 'Model 🐱.', ' Results.'])
+  assert.equal(pieces.join(''), source)
+})
 
 const sources = [
   {

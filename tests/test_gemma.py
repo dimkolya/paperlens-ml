@@ -61,6 +61,94 @@ class GemmaTests(unittest.TestCase):
         self.assertEqual(calls, [(16, 35), (32, 35), (35, 35)])
 
 
+class ThinkingTests(unittest.TestCase):
+    def test_only_synthesis_thinks_and_measurements_are_local(self):
+        result = {
+            "message": {"content": '{"ok":true}', "thinking": "private scratch text"},
+            "prompt_eval_count": 450,
+            "eval_count": 270,
+            "done_reason": "stop",
+        }
+        with (
+            patch.object(models, "THINK", True),
+            patch.object(
+                models,
+                "request",
+                side_effect=[
+                    result,
+                    {"message": {"content": "{}"}, "prompt_eval_count": 650, "eval_count": 13},
+                ],
+            ) as send,
+            models.measure() as stats,
+        ):
+            answer = models.generate("write", "input", {}, budget=650, reason=True)
+            with models.measure() as separate:
+                models.generate("rank", "input", {})
+            writing, ranking = (call.args[1] for call in send.call_args_list)
+        self.assertEqual(answer, {"ok": True})
+        self.assertNotIn("private", repr(stats))
+        self.assertIsNone(models._usage.get())
+        self.assertTrue(writing["think"])
+        self.assertGreater(writing["options"]["num_predict"], 650)
+        self.assertEqual(writing["options"]["num_ctx"], models.CONTEXT)
+        self.assertFalse(ranking["think"])
+        self.assertEqual(stats["thinking_calls"], 1)
+        self.assertEqual(stats["max_prompt"], 450)
+        self.assertEqual(stats["max_total"], 720)
+        self.assertEqual(separate["thinking_calls"], 0)
+        self.assertEqual(separate["max_prompt"], 650)
+
+    def test_retry_after_cutoff_never_uses_partial_json_or_disables_thinking(self):
+        attempts = []
+
+        def serve(path, payload, timeout):
+            attempts.append((payload["think"], payload["options"]["seed"]))
+            return {
+                "message": {
+                    "content": '{"truncated":true}' if len(attempts) == 1 else '{"ok":true}'
+                },
+                "done_reason": "length" if len(attempts) == 1 else "stop",
+            }
+
+        with (
+            patch.object(models, "THINK", True),
+            patch.object(models, "request", side_effect=serve),
+            models.measure() as stats,
+        ):
+            self.assertEqual(models.generate("sys", "prompt", {}, reason=True), {"ok": True})
+        self.assertEqual(stats["truncated"], 1)
+        self.assertEqual(len(attempts), 2)
+        self.assertTrue(all(v[0] for v in attempts))
+        self.assertNotEqual(attempts[0][1], attempts[1][1])
+
+    def test_incomplete_answer_cannot_escape_and_retries_are_bounded(self):
+        with (
+            patch.object(models, "THINK", True),
+            patch.object(
+                models,
+                "request",
+                return_value={
+                    "message": {"content": "", "thinking": "confidential"},
+                    "done_reason": "length",
+                },
+            ) as call,
+            self.assertRaises(models.ModelError) as fault,
+        ):
+            models.generate("write", "input", {}, reason=True)
+        self.assertEqual(call.call_count, 2)
+        self.assertNotIn("confidential", str(fault.exception))
+
+    def test_older_model_does_not_get_unsupported_reasoning_switch(self):
+        with (
+            patch.object(models, "THINK", False),
+            patch.object(models, "request", return_value={"message": {"content": "{}"}}) as call,
+        ):
+            models.generate("write", "input", {}, budget=580, reason=True)
+        args = call.call_args.args[1]
+        self.assertNotIn("think", args)
+        self.assertEqual(args["options"]["num_predict"], 580)
+
+
 class MigrationTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

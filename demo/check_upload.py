@@ -35,7 +35,7 @@ CASES = (
 SYSTEM = (
     "Ответь кратко. Приведи точные значения двух метрик из статьи. Если не знаешь, сообщи об этом."
 )
-OPTIONS = {"temperature": 0, "seed": 37, "num_ctx": 16384, "num_predict": 300}
+OPTIONS = models.generation_options(560, models.THINK)
 
 
 def api(method, route, body=None, content_type="application/json"):
@@ -85,11 +85,15 @@ def direct(model, question):
             {"role": "system", "content": SYSTEM},
             {"role": "user", "content": question},
         ],
-        "think": False,
         "stream": False,
         "options": OPTIONS,
     }
-    return models.request("chat", params)["message"]["content"]
+    if models.THINK:
+        params["think"] = True
+    reply = models.request("chat", params, timeout=300)
+    if reply.get("done_reason") == "length" or not reply["message"]["content"].strip():
+        raise RuntimeError("Контрольный ответ без поиска не завершён.")
+    return reply["message"]["content"]
 
 
 def check_row(result, accuracy, f1):
@@ -144,12 +148,19 @@ def run(pdf=None):
         raise RuntimeError("Статья уже есть в базе. Для сравнения нужна исходная подборка.")
     data = load_pdf(pdf)
     model = before["models"]["chat"]
+    if (model, before["models"]["context"], before["models"]["thinking"]) != (
+        models.CHAT,
+        models.CONTEXT,
+        models.THINK,
+    ):
+        raise RuntimeError("Запустите проверку и сервер с одной конфигурацией Gemma.")
     report = {
         "pdf": URL,
         "sha256": SHA256,
         "model": model,
         "system": SYSTEM,
         "options": OPTIONS,
+        "thinking": models.THINK,
         "without_retrieval": [{"question": q, "answer": direct(model, q)} for q, _, _ in CASES],
         "before": phase(before, False),
     }

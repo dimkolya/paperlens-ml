@@ -102,6 +102,23 @@ class PlanTests(unittest.TestCase):
         self.assertGreater(s[1], s[2])
         self.assertEqual(s[2], 0.0)
 
+    def test_survey_uses_independent_mentions_to_find_original_work(self):
+        rows = [
+            row("Other", text="A different approach."),
+            row("MethodZ", text="Our technique."),
+            row("StudyA", text="We compare MethodZ to other techniques."),
+            row("StudyB", text="We build on MethodZ and evaluate it."),
+        ]
+        idx = retrieval.Index(rows)
+        result = {"mode": "overview", "sources": rows[2:]}
+        matches = idx.catalogue(result, None)
+        self.assertIn("MethodZ", [m["short"] for m in matches])
+        restricted = idx.catalogue(result, {"StudyA", "StudyB"})
+        self.assertNotIn("MethodZ", [m["short"] for m in restricted])
+        self.assertNotIn(
+            "MethodZ", [m["short"] for m in idx.catalogue({**result, "mode": "advice"}, None)]
+        )
+
     def test_second_round_obeys_scope(self):
         rows = [row(name, i) for name in ("Doc A", "Doc B", "Doc C") for i in range(1, 5)]
         idx = retrieval.Index(rows)
@@ -235,6 +252,77 @@ class AutomaticSearchTests(unittest.TestCase):
         self.assertFalse(evidence.applicable("setup", "image generation", hit, 0, 40))
         self.assertTrue(evidence.applicable("setup", "language modeling", hit, 0, 40))
 
+    def test_dataset_qualifier_stays_with_a_training_run(self):
+        scope = "We train on the ExampleSet dataset. We initialize the final layer. "
+        hit = dict(row("A", text=scope + "We train all models with AdamW."), id=1)
+        other = dict(
+            row("B", text="On a different corpus, another optimizer outperforms AdamW."), id=2
+        )
+        q = "Какой оптимизатор взять для A на ExampleSet?"
+        lookup, groups = answers.evidence_table([hit, other])
+        with patch.object(models, "generate", return_value={"choice": 3, "alternative": 4}):
+            selected = advisor.select(q, groups, lookup, named=["A"])
+        self.assertEqual(selected, {"choice": 3})
+        self.assertEqual(lookup[3][1:], (0, len(hit["text"])))
+        self.assertIn(
+            "сравнения", advisor.limitation(q, [{"role": "choice", "quote": hit["text"]}])
+        )
+        self.assertFalse(advisor.requested_datasets("В чём разница?", scope))
+        self.assertFalse(advisor.requested_datasets("ExampleSet-C", scope))
+
+    def test_dataset_specific_settings_require_a_verified_nearby_experiment(self):
+        hit = dict(row("AX", text="We train AX on the SmallSet dataset with AdamW."), id=1)
+        hit["title"] = "Architecture X"
+        run = dict(row("AX", n=2, text="We use a batch size of 64."), id=2)
+        run["title"] = hit["title"]
+
+        def check(first, second):
+            claims = [
+                {
+                    "source": i,
+                    "role": role,
+                    "quote": h["text"],
+                    "text": h["text"],
+                    "start": 0,
+                    "end": len(h["text"]),
+                }
+                for i, (h, role) in enumerate([(hit, "choice"), (run, "setup")], 1)
+            ]
+            result = dict(mode="advice", claims=claims, sources=[hit, run], reviewed=[1, 2])
+            replies = [{"supported": first}, {"supported": second}]
+            with patch.object(models, "generate", side_effect=replies) as judge:
+                answers.check("Какой оптимизатор взять для AX на SmallSet?", result)
+            groups = [json.loads(c.args[1])["pairs"] for c in judge.call_args_list]
+            self.assertEqual(
+                [[p["quote"] for p in g] for g in groups], [[hit["text"]], [run["text"]]]
+            )
+            return [c["role"] for c in result["claims"]]
+
+        self.assertEqual(check([1], [2]), ["choice", "setup"])
+        self.assertEqual(check([], [1, 2]), [])
+        self.assertEqual(check([1, 2], []), ["choice"])
+        run["n"] = 20
+        self.assertEqual(check([1], [2]), ["choice"])
+        run.update(n=2, doc="other")
+        self.assertEqual(check([1], [2]), ["choice"])
+
+    def test_comparison_does_not_inherit_the_task_of_the_previous_sentence(self):
+        intro = "We also trained an image generator. "
+        result = "In the text experiment, method B improves perplexity by 4 points."
+        hit = row("X", text=intro + result)
+        span = (hit, len(intro), len(hit["text"]))
+        self.assertFalse(evidence.applicable("alternative", "image generation", *span))
+        self.assertTrue(evidence.applicable("alternative", "text diffusion", *span))
+
+    def test_broken_math_escape_is_rejected(self):
+        hit = dict(row("Memory", text="The key updates the state."), id=1)
+        lookup = {1: (hit, 0, len(hit["text"]))}
+        for broken in ("\top", "\beta", "\frac"):
+            raw = {"claims": [{"text": "Состояние обновляется как k^" + broken, "evidence": 1}]}
+            self.assertEqual(answers.verify(raw, lookup), [])
+        valid = {"claims": [{"text": "Ключ обновляет состояние.", "evidence": 1}]}
+        self.assertEqual(len(answers.verify(valid, lookup)), 1)
+
     def test_scientific_notation_keeps_the_cited_sign(self):
         quote = "A fixed learning rate of 1 × 10−4 was used."
         for model_output in ("1 × 10⁴", "10⁻⁴", "1×10⁻´4", "1e-4", "1e4"):
@@ -258,6 +346,79 @@ class AutomaticSearchTests(unittest.TestCase):
         reading = {"example_paper": 102, "contrast_paper": 103, "application": "Example (XYZ)"}
         fixed = advisor.match_application(reading, docs, {"sources": []})
         self.assertEqual((fixed["example_paper"], fixed["contrast_paper"]), (101, 102))
+
+    def test_pair_hints_need_a_whole_model_name_and_a_retrieved_comparison(self):
+        docs = {101: row("XYZ"), 102: row("XYZ Tuning"), 103: row("XYZ2")}
+        result = {"sources": []}
+        self.assertEqual(advisor.related_experiments(docs, result), [])
+        result["sources"] = [
+            dict(docs[103], text="A benchmark of this model."),
+            dict(docs[102], text="We study training."),
+            dict(docs[102], text="Comparison against baseline."),
+            dict(row("XYZ Other"), text="A comparison outside the shortlist."),
+        ]
+        self.assertEqual(
+            advisor.related_experiments(docs, result),
+            [
+                {"model": "XYZ", "original": 101, "comparison": 102},
+            ],
+        )
+        self.assertEqual(advisor.related_experiments({102: docs[102]}, result), [])
+
+    def test_decision_is_checked_even_if_the_fact_is_supported(self):
+        hit = dict(row("A", text="Adapter X improves on adapter Y."), id=1)
+        claim = {
+            "role": "choice",
+            "source": 1,
+            "text": "Возьми адаптер X.",
+            "start": 0,
+            "end": len(hit["text"]),
+            "quote": hit["text"],
+        }
+        result = dict(mode="advice", claims=[claim], sources=[hit], reviewed=[1])
+        with patch.object(models, "generate", return_value={"supported": []}) as model:
+            answers.check("Какой оптимизатор выбрать?", result)
+        self.assertIn("actual decision", model.call_args.args[0])
+        self.assertEqual(json.loads(model.call_args.args[1])["pairs"][0]["role"], "choice")
+        self.assertEqual(result["claims"], [])
+
+    def test_adapter_benchmark_is_not_an_optimizer_comparison(self):
+        hits = [
+            dict(row("A", text="On ModelX, AdapterB improves on AdapterA."), id=1),
+            dict(
+                row(
+                    "B",
+                    text="We train AdapterA on ModelX using the AdamW optimizer with a learning rate of 5e-5.",
+                ),
+                id=2,
+            ),
+        ]
+        question = "Какой оптимизатор взять для ModelX с AdapterA на одной видеокарте?"
+        lookup, groups = answers.evidence_table(hits)
+        names = ["ModelX", "AdapterA"]
+        with patch.object(
+            models, "generate", return_value={"choice": 1, "setup": 2, "alternative": 1}
+        ):
+            selected = advisor.select(question, groups, lookup, named=names)
+        self.assertEqual(selected, {"setup": 2})
+        note = advisor.limitation(question, [{"role": "setup", "quote": hits[1]["text"]}])
+        self.assertIn("нельзя выбрать", note)
+        self.assertIn("Расход видеопамяти", note)
+        self.assertFalse(
+            advisor.limitation(question, [{"role": "choice", "quote": hits[1]["text"]}])
+        )
+
+    def test_prefer_declared_default_with_measured_results(self):
+        snippets = [
+            "It is a reasonable default.",
+            "It is a reasonable default on ABC-32, where no other method beats it.",
+        ]
+        lookup, groups = answers.evidence_table(
+            [dict(row("A", n=i, text=s), id=i) for i, s in enumerate(snippets, 1)]
+        )
+        with patch.object(models, "generate", return_value={"choice": 2}) as model:
+            advisor.select("Метод?", groups, lookup)
+        self.assertEqual(json.loads(model.call_args.args[1])["eligible"]["choice"], [2])
 
     def test_editing_never_exposes_unrelated_experiments(self):
         sources = {
@@ -284,6 +445,19 @@ class AutomaticSearchTests(unittest.TestCase):
         self.assertNotIn("Different", gen.call_args.args[1])
         self.assertIn(chosen["arxiv"], gen.call_args.args[1])
         self.assertEqual(lookup[1][0]["id"], 2)
+
+    def test_design_questions_can_use_several_independent_sentences(self):
+        for question, limit in [
+            ("Как устроена архитектура модели Test?", 3),
+            ("How does Test work?", 3),
+            ("Сколько слоёв в Test?", 1),
+            ("В чём различие двух режимов Test?", 2),
+        ]:
+            with self.subTest(question=question), patch.object(models, "generate") as gen:
+                answers.generate(question, [dict(row("Test"), id=1)], ["Test"])
+                schema = gen.call_args.args[2]
+                self.assertEqual(schema["properties"]["claims"]["maxItems"], limit)
+                self.assertTrue(gen.call_args.kwargs["reason"])
 
     def test_eligibility_rejects_spurious_ids(self):
         a = dict(row("A"), id=1)
@@ -374,6 +548,15 @@ class ImportTests(unittest.TestCase):
             )
             self.assertEqual(res.status_code, 400)
             remote.assert_not_called()
+
+    def test_starter_collection_still_resolves_in_the_full_catalog(self):
+        from fetch_papers import STARTER
+
+        self.assertEqual(len(STARTER), 32)
+        self.assertTrue(STARTER <= {p["short"] for p in CATALOG})
+        self.assertTrue(
+            {"Linear Transformer", "Performer", "AdamW", "DiT", "Gated DeltaNet"} <= STARTER
+        )
 
     def test_unique_and_pinned_catalog(self):
         for field in ("short", "sha256", "id"):

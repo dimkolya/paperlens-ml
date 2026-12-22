@@ -11,7 +11,41 @@ from paperlens import arxiv
 from paperlens.settings import ARTICLE_BYTES, CATALOG, DATA
 
 CACHE = DATA / "papers"
-QUICK = 20
+# A small, explicit reading list for the optional quick installation only.
+STARTER = {
+    "Transformer",
+    "BERT",
+    "RAG",
+    "LoRA",
+    "QLoRA",
+    "ResNet",
+    "ViT",
+    "CLIP",
+    "GAN",
+    "DDPM",
+    "LDM",
+    "Adam",
+    "Diffusion Optimizers",
+    "DiT",
+    "DiT Muon",
+    "Flow Optimizers",
+    "Min-SNR",
+    "DreamBooth",
+    "FlashAttention",
+    "8-bit Optimizers",
+    "AdamW",
+    "DPM-Solver",
+    "RoFormer",
+    "GQA",
+    "Mixtral",
+    "Mamba",
+    "Linear Transformer",
+    "Performer",
+    "GLA",
+    "Hedgehog",
+    "DeltaNet",
+    "Gated DeltaNet",
+}
 
 
 def get_pdf(url, target):
@@ -34,7 +68,7 @@ def download(quick=False, on_ready=None):
     """Single download at a time. Return failed IDs so the working subset stays usable."""
     CACHE.mkdir(parents=True, exist_ok=True)
     failed = []
-    items = CATALOG[:QUICK] if quick else CATALOG
+    items = [p for p in CATALOG if p["short"] in STARTER] if quick else CATALOG
     for i, paper in enumerate(items, 1):
         key = paper["id"]
         version = int(paper["version"])
@@ -79,6 +113,8 @@ def download(quick=False, on_ready=None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Скачать проверенные версии PDF с arXiv")
-    parser.add_argument("--quick", action="store_true", help=f"Только первые {QUICK} статей")
+    parser.add_argument(
+        "--quick", action="store_true", help=f"Стартовая подборка из {len(STARTER)} статей"
+    )
     if download(parser.parse_args().quick):
         raise SystemExit(1)

@@ -11,7 +11,7 @@ from collections import Counter
 import numpy as np
 
 from . import library, models, vectors
-from .planner import Plan, plan
+from .planner import Plan, is_overview, plan
 
 TOKEN = re.compile(r"[^\W_]+(?:[./-][^\W_]+)*", re.UNICODE)
 STOP = set(
@@ -47,6 +47,14 @@ LEXICON = {
     "задач": "tasks",
     "предложен": "sentence",
     "вниман": "attention",
+    "линейн": "linear",
+    "забыван": "forgetting forget",
+    "эксперт": "experts",
+    "маршрут": "routing router",
+    "разреж": "sparse sparsity",
+    "сэмплир": "sampling sampler",
+    "семплир": "sampling sampler",
+    "дистилл": "distillation",
     "голов": "heads",
     "позицион": "positional encoding",
     "поиск": "retrieval",
@@ -392,6 +400,14 @@ class Index:
         seeds = {self.point_ids[i] for i in best if lexical[i] > 0}
         for key in set(explicit) & allowed:
             seeds.update(self.point_ids[i] for i in self.ranges[key])
+        survey = proposal.intent == "overview"
+        subject = concept(proposal.english or q) if survey else set()
+        if survey:
+            # HNSW may find a passing mention in the discussion and miss the definition.
+            # Score a matching paper's opening with the same query before picking passages.
+            for key in allowed:
+                if subject & self.titles[key] and self.documents[key]["builtin"]:
+                    seeds.add(self.point_ids[self.ranges[key][0]])
         sims, indices = self._similarity(queries, allowed, seeds)
         raw = sims[:, 0]
         sim = raw if len(queries) == 1 else np.maximum(raw, 0.45 * raw + 0.55 * sims[:, 1])
@@ -422,8 +438,10 @@ class Index:
                     bonus += 0.015
                 if focus & abstract:
                     bonus += 0.022
+            if survey:
+                bonus += 0.029 * min(3, len(subject & self.titles[key]))
             if self.documents[key]["builtin"]:
-                scores[positions[0]] += 0.03 if advice else 0.065
+                scores[positions[0]] += 0.115 if survey else (0.03 if advice else 0.065)
             scores[positions] += bonus
         phrases = [kw.lower() for kw in proposal.keywords if " " in kw]
         if phrases:
@@ -481,6 +499,24 @@ class Index:
                 r"(?<!\w)" + re.escape(name) + r"(?!\w)", candidates, re.I
             ):
                 scores[key] += 1.8
+        if result.get("mode") == "overview":
+            # Mentions in independent works point to primary papers whose titles may
+            # use very different vocabulary. Never count them as evidence themselves.
+            mentions = Counter()
+            for h in {h["doc"]: h for h in hits}.values():
+                words = tokens(h["text"])
+                mentions.update(
+                    {
+                        " ".join(words[j : j + n])
+                        for n in (1, 2, 3)
+                        for j in range(len(words) - n + 1)
+                    }
+                )
+            for key in allowed:
+                name = self.documents[key]["short"].casefold()
+                if len(name) >= 3 and name not in GENERIC:
+                    votes = max(mentions[name], mentions[name + "s"])
+                    scores[key] += min(3, votes) * 1.15
         ranked = sorted(allowed, key=lambda k: (-scores[k], self.documents[k]["short"]))
         return [self.documents[k] for k in ranked[:size] if scores[k] > 0]
 
@@ -509,6 +545,10 @@ class Index:
                 )
                 rank[self.ranges[key]] += strength
             rank[self.ranges[key]] += min(0.072, 0.023 * overlap)
+        if purpose == "definition":
+            for key in eligible:
+                if self.documents[key]["builtin"]:
+                    rank[self.ranges[key][0]] += 0.17
         if purpose == "comparison":
             rank += 0.080 * self.comparison
             for key in priority:
@@ -589,7 +629,7 @@ class Index:
         allowed = set(self.documents) if selected is None else set(selected) & self.documents.keys()
         if not allowed:
             raise ValueError("Нет документов для поиска. Добавьте файл или запустите Setup.cmd.")
-        proposal = Plan()
+        proposal = Plan(intent="overview" if not baseline and is_overview(question) else "fact")
         if not baseline and any(self.documents[key]["arxiv"] for key in allowed):
             proposal = plan(question, previous, hint)
         if on_plan:
@@ -599,9 +639,10 @@ class Index:
         q = (previous + " " + question).strip()
         named, suggested = targets(q, self.documents)
         advice = proposal.intent == "advice"
+        overview = proposal.intent == "overview"
         if limit is None:
-            limit = ADVICE_K if advice else (12 if shortlist else TOP_K)
-        compare = not (baseline or advice) and len(named) > 1
+            limit = 16 if overview else (ADVICE_K if advice else (12 if shortlist else TOP_K))
+        compare = not (baseline or advice or overview) and len(named) > 1
         if compare and not set(named).issubset(allowed):
             raise ValueError("Для сравнения нужны полные тексты всех указанных статей.")
         if compare and len(named) > 4:
@@ -615,7 +656,17 @@ class Index:
         )
         order = sorted(indices, key=lambda i: (-scores[i], i))
         chosen = []
-        if advice:
+        if overview:
+            # One strong passage per paper before allowing repeated hits.
+            represented = set()
+            for i in order:
+                key = self.rows[i]["doc"]
+                if key not in represented:
+                    represented.add(key)
+                    chosen.append(i)
+                if len(chosen) == min(limit, 12):
+                    break
+        elif advice:
             setup_order = sorted(indices, key=lambda i: (-setup[i], i))
             chosen = self._select_advice(order, setup_order, explicit, limit)
         elif compare:

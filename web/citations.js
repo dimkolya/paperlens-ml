@@ -1,3 +1,18 @@
+// Preserve every referenced paper for "which of these ...?" follow-ups.
+export function followUpTerms(result) {
+  if (result.mode === 'overview') {
+    const names = result.claims.map((c) => result.sources.find((h) => h.id === c.source)?.short)
+    return Array.from(new Set(names.filter(Boolean)))
+      .join('\n')
+      .slice(0, 540)
+  }
+  return result.claims
+    .filter((c) => ['choice', 'alternative', 'fact'].includes(c.role))
+    .map((c) => c.text)
+    .join(' ')
+    .slice(0, 540)
+}
+
 // A reference points to a document. Each mention keeps its own page and quote.
 export function references(result) {
   const sources = new Map(result.sources.map((hit) => [hit.id, hit]))
@@ -15,6 +30,12 @@ export function references(result) {
     mentions.push(mention)
   }
   return { papers: Array.from(papers.values()), mentions }
+}
+
+// Python offsets count Unicode code points. String.slice would count a surrogate pair twice.
+export function quoteParts(text, { start, end }) {
+  const chars = Array.from(text)
+  return [chars.slice(0, start).join(''), chars.slice(start, end).join(''), chars.slice(end).join('')]
 }
 
 export function locationLabel(hit) {

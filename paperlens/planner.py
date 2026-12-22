@@ -47,11 +47,56 @@ PLAN_SCHEMA = {
 }
 CHOICE = re.compile(
     r"\b(?:посоветуй\w*|подскажи\w* что|порекомендуй\w*|стоит ли|что выбрать|"
-    r"како\w* .{0,55}(?:выбра\w*|брать|подойд\w*|лучше|использовать)|"
+    r"как(?:о\w*|ая|ую|ие|их|им\w*) .{0,55}(?:выбра(?:ть|л бы)|брать|подойд\w*|лучше|использовать)|"
     r"(?:что|чем|как) лучше|что взять|мне нужен|would you recommend|"
     r"which .{0,48}should i|how (?:can|should) i|what should i|recommend)\b",
     re.I,
 )
+
+
+# Detect requests for a survey, including mixed-language or terse Russian prompts.
+# A count of types and a question about a specific experiment still need a factual answer.
+OVERVIEW = re.compile(
+    r"\b(?:какие\s+(?:основные\s+)?(?:бывают|существуют|есть|выделяют|различают|"
+    r"виды|типы|варианты|классы|разновидности|семейства|подходы|категории|способы)|"
+    r"(?:^|основные\s+|опиши\s+|про\s+)(?:виды|типы|варианты|семейства|разновидности)|"
+    r"какими\s+бывают|разновидности|обзор|классификаци[яю]|типология|"
+    r"перечисли\w*|(?:виды|типы|варианты|семейства|подходы|методы)\b.{0,80}?\b"
+    r"(?:бывают|существуют|выделяют|есть)|what (?:are the )?(?:main |different )?(?:kinds|types|families|"
+    r"variants|categories)|(?:types|kinds|families|variants|taxonomy|overview) of|"
+    r"list (?:the )?(?:main |different )?(?:variants|types|approaches|methods|families))\b",
+    re.I,
+)
+
+
+def is_overview(question):
+    return bool(OVERVIEW.search(question)) and not re.search(
+        r"\b(?:сколько|how many|использовали|применили|в эксперименте|were used|"
+        r"в этой статье|в данной работе|в таблице|in this (?:paper|study))\b",
+        question,
+        re.I,
+    )
+
+
+def search_text(text):
+    """Keep method names case-sensitive. Ignore pasted emphasis and survey lead-in case."""
+    for marker in ("**", "__"):
+        if text.startswith(marker) and text.endswith(marker) and text.count(marker) == 2:
+            plain = text[2:-2].strip()
+            if len(plain) >= 3:
+                text = plain
+            break
+    if not is_overview(text) or CHOICE.search(text):
+        return text
+    # The same overview typed manually or selected from a prompt should yield the
+    # same search. Lowercasing the entire question would also change model names.
+    return re.sub(
+        r"^(?:какие|какими|виды|типы|варианты|семейства|разновидности|обзор|перечисли|"
+        r"what|list|types|kinds|families|variants|overview)\b",
+        lambda m: m[0].lower(),
+        text,
+        flags=re.I,
+    )
 
 
 @dataclass(frozen=True)
@@ -74,6 +119,18 @@ def phrases(values, count, size):
     if not isinstance(values, list):
         return ()
     return tuple(dict.fromkeys(p for v in values[:count] if (p := clean(v, size))))
+
+
+def is_subset(question, previous):
+    return bool(
+        previous
+        and is_overview(previous)
+        and re.search(
+            r"\b(?:какие из (?:них|перечисленных|этих)|which of (?:them|these|those))\b",
+            question,
+            re.I,
+        )
+    )
 
 
 @lru_cache(maxsize=64)
@@ -110,7 +167,10 @@ def plan(question, previous="", hint=""):
     continuation = raw.get("continuation") is not False
     choice = CHOICE.search(question) or (previous and continuation and CHOICE.search(previous))
     mode = raw.get("intent")
-    if choice:
+    subset = continuation and is_subset(question, previous)
+    if (is_overview(question) or subset) and not CHOICE.search(question):
+        mode = "overview"
+    elif choice:
         mode = "advice"
     elif mode not in ("advice", "fact", "compare"):
         mode = "fact"

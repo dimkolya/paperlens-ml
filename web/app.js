@@ -2,7 +2,7 @@ import { $, api, tag, button, modal, close, notify, count, plural } from './ui.j
 import { documentTools } from './documents.js'
 import { renderAnswer } from './sources.js'
 import { showGraph, syncGraph } from './flow.js'
-import { plain } from './citations.js'
+import { plain, followUpTerms } from './citations.js'
 
 const input = $('question')
 const placeholder = input.placeholder
@@ -69,6 +69,8 @@ function stats() {
   const list = tag('dl', 'search-stats')
   const rows = [
     ['Ответы и ранжирование', models.chat],
+    ['Рассуждение при ответе', models.thinking ? 'Включено' : 'Недоступно'],
+    ['Окно контекста', models.context && models.context.toLocaleString('ru-RU') + ' токенов'],
     ['Эмбеддинги', models.embedding],
     ['Векторная база', vectors.ready ? vectors.engine + ' ' + vectors.version : 'Нет связи'],
     ['Размерность вектора', vectors.size],
@@ -182,11 +184,7 @@ function showResult(r) {
   $('inputResult').hidden = false
   input.value = ''
   const subject = [r.previous, r.question].filter(Boolean).join(' ').slice(-650)
-  const terms = r.claims
-    .filter((c) => ['choice', 'alternative', 'fact'].includes(c.role))
-    .map((c) => c.text)
-    .join(' ')
-    .slice(0, 540)
+  const terms = followUpTerms(r)
   if (r.claims.length || r.previous) context(subject, terms, r.follow_up)
   else context()
   resizeInput()

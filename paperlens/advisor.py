@@ -32,6 +32,37 @@ CATALOG_SCHEMA = {
 }
 
 
+COMPARISON = re.compile(
+    r"compar|outperform|versus|benchmark|trade.off|against|baseline|"
+    r"advantage|relative to|better than|improv\w* over",
+    re.I,
+)
+
+
+def mentions(text, alias):
+    return re.search(r"(?<![\w-])" + re.escape(alias) + r"(?![\w-])", text, re.I)
+
+
+def related_experiments(options, result):
+    """Offer links from primary works to retrieved comparisons of the same model."""
+    by_doc = {d["doc"]: i for i, d in options.items()}
+    related = {}
+    for h in result.get("sources", []):
+        key = by_doc.get(h["doc"])
+        if key is None or key in related or not COMPARISON.search(h["text"]):
+            continue
+        name = h["short"] + " " + h["title"]
+        anchors = [
+            i
+            for i, doc in options.items()
+            if key != i and len(doc["short"]) >= 3 and mentions(name, doc["short"])
+        ]
+        if anchors:
+            base = max(anchors, key=lambda i: len(options[i]["short"]))
+            related[key] = {"model": options[base]["short"], "original": base, "comparison": key}
+    return list(related.values())[:6]
+
+
 def choose_papers(question, result, options):
     if not options:
         return {}
@@ -44,6 +75,9 @@ def choose_papers(question, result, options):
         "task": result.get("domain"),
         "factor_to_choose": result.get("focus"),
     }
+    pairs = related_experiments(options, result)
+    if pairs:
+        task["possible_pairs_if_relevant"] = pairs
     try:
         out = models.generate(
             CATALOG_REVIEW, json.dumps(task, ensure_ascii=False), CATALOG_SCHEMA, budget=140
@@ -58,9 +92,6 @@ def match_application(reading, options, result):
     name = reading.get("application")
     if not isinstance(name, str) or not name.strip():
         return reading
-
-    def mentions(text, alias):
-        return re.search(r"(?<![\w-])" + re.escape(alias) + r"(?![\w-])", text, re.I)
 
     # A model can identify the architecture correctly but point to a later variant.
     # Only resolve names among the titles actually offered to the model.
@@ -95,12 +126,7 @@ def match_application(reading, options, result):
             candidate
             and candidate != anchor
             and mentions(h["short"] + " " + h["title"], alias)
-            and re.search(
-                r"compar|outperform|versus|benchmark|trade.off|against|baseline|"
-                r"advantage|relative to|better than|improv\w* over",
-                h["text"],
-                re.I,
-            )
+            and COMPARISON.search(h["text"])
         ):
             return {**reading, "contrast_paper": candidate}
     if other == anchor:
@@ -306,6 +332,57 @@ def expand(index, question, result, selected, ranked, query):
     return [h for i, h in pool.items() if i in keep]
 
 
+OPTIMIZER = re.compile(r"\b(?:optimi[sz]ers?|оптимизатор\w*)\b", re.I)
+
+
+DATASET = re.compile(r"\b([\w.-]{2,45})\s+(?:data ?sets?|corpus)\b", re.I)
+
+
+def requested_datasets(question, passage):
+    """Match names actually called a dataset in the retrieved text."""
+    return {
+        label
+        for label in DATASET.findall(passage)
+        if re.search(r"\d|[A-Z].*[A-Z]", label) and mentions(question, label)
+    }
+
+
+def include_experiment(question, lookup, n):
+    """Keep the dataset and optimizer from the same short training paragraph."""
+    hit, start, end = lookup[n]
+    if requested_datasets(question, hit["text"][start:end]):
+        return
+    for i in (n - 1, n - 2):
+        if i not in lookup or lookup[i][0]["id"] != hit["id"]:
+            break
+        _, a, b = lookup[i]
+        if requested_datasets(question, hit["text"][a:b]) and end - a <= 550:
+            lookup[n] = (hit, a, end)
+            return
+
+
+def limitation(question, claims):
+    note = evidence.memory_note(question, claims)
+    if note or not claims:
+        return note
+    if not OPTIMIZER.search(question):
+        return ""
+    cited = " ".join(c["quote"] for c in claims)
+    if requested_datasets(question, cited) and not re.search(
+        r"\b(?:beats?|outperform\w*|versus|vs|against|better|worse|compared)\b", cited, re.I
+    ):
+        return "В цитатах приведены настройки для этого набора данных. Прямого сравнения оптимизаторов в них нет."
+    if all(c["role"] == "setup" for c in claims):
+        note = (
+            "В цитате приведены настройки эксперимента. По ней нельзя выбрать лучший оптимизатор."
+        )
+        if re.search(r"\b(?:видеокарт\w*|gpu)\b", question, re.I) and not any(
+            evidence.mentions_memory(c["quote"]) for c in claims
+        ):
+            note += " Расход видеопамяти здесь не указан."
+    return note
+
+
 def select(question, groups, lookup, targeted=None, named=()):
     targets = {t["purpose"]: t["paper"] for t in (targeted or [])}
     eligible = {}
@@ -380,7 +457,10 @@ def select(question, groups, lookup, targeted=None, named=()):
             if h["id"] in leading and DEFAULT_HINT.search(sentence(n))
         ]
         if defaults:
-            eligible["choice"] = defaults
+            # A concrete benchmark conclusion is more useful than "strong default"
+            # repeated in the abstract of the same article without the test conditions.
+            measured = [n for n in defaults if re.search(r"\d", sentence(n))]
+            eligible["choice"] = measured or defaults
     costs = [
         n
         for n, (h, _, _) in lookup.items()
@@ -407,6 +487,29 @@ def select(question, groups, lookup, targeted=None, named=()):
     # A study's settings table can be relevant to its architecture but not the
     # user's constraint. Restrict resource questions to evidence about that resource.
     valid = [n for n in lookup if not evidence.dense_table(sentence(n))]
+    datasets = set()
+    if OPTIMIZER.search(question):
+        for n in valid:
+            datasets.update(requested_datasets(question, sentence(n)))
+    if datasets:
+        # A gain measured on another corpus cannot decide this specific request.
+        studies = {
+            h["doc"]
+            for h, _, _ in lookup.values()
+            if any(mentions(h["text"], name) for name in datasets)
+        }
+        valid = [n for n in valid if lookup[n][0]["doc"] in studies]
+        for role in ROLES:
+            ids = [n for n in eligible.get(role, valid) if n in valid]
+            if role == "choice":
+                ids = [
+                    n
+                    for n in ids or valid
+                    if any(mentions(lookup[n][0]["text"], name) for name in datasets)
+                ]
+                primary = [n for n in ids if lookup[n][0]["short"] in named]
+                ids = primary or ids
+            eligible[role] = ids
     if evidence.memory_question(question):
         eligible = evidence.resource_options(question, {n: sentence(n) for n in valid})
         if not eligible["choice"]:
@@ -420,6 +523,19 @@ def select(question, groups, lookup, targeted=None, named=()):
             for role in ROLES:
                 candidates = [n for n in eligible.get(role, valid) if n in joint]
                 eligible[role] = candidates or (joint if role in ("choice", "setup") else [])
+            # The target can be a model + adapter. Comparing adapters is not
+            # evidence about optimizers. Keep an actual training run as an example.
+            if OPTIMIZER.search(question) and not evidence.memory_question(question):
+                direct = [n for n in joint if OPTIMIZER.search(sentence(n))]
+                settings = [
+                    n
+                    for n in direct
+                    if re.search(
+                        r"learning rate|weight decay|batch size|momentum", sentence(n), re.I
+                    )
+                ]
+                if settings and not any(COMPARISON.search(sentence(n)) for n in direct):
+                    eligible = {role: settings if role == "setup" else [] for role in ROLES}
     for role, ids in eligible.items():
         eligible[role] = [n for n in ids if n in valid]
 
@@ -446,6 +562,8 @@ def select(question, groups, lookup, targeted=None, named=()):
         ):
             selected[role] = n
             used.add(n)
+    if datasets and "choice" in selected:
+        include_experiment(question, lookup, selected["choice"])
     return selected
 
 
@@ -480,7 +598,9 @@ def compose(question, selected, lookup, strict=False):
         "properties": {k: {"type": "string"} for k in fields},
         "required": fields,
     }
-    out = models.generate(ADVISE + extra, json.dumps(task, ensure_ascii=False), schema, budget=720)
+    out = models.generate(
+        ADVISE + extra, json.dumps(task, ensure_ascii=False), schema, budget=720, reason=True
+    )
     if not isinstance(out, dict):
         return {"claims": []}
     out = edit(question, out, sources)

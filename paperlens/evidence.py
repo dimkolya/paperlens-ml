@@ -51,7 +51,7 @@ INFERENCE = re.compile(r"\b(?:inference|decoding|sampling)\b", re.I)
 
 
 def applicable(role, domain, hit, start, end, *, focus=""):
-    """Avoid a recipe from a different task in studies covering several applications."""
+    """Avoid transferring results between tasks in multi-application studies."""
     quote = hit["text"][start:end]
     if (
         EVALUATION.search(focus)
@@ -74,6 +74,14 @@ def applicable(role, domain, hit, start, end, *, focus=""):
             re.I,
         ):
             return False
+    if role in ("setup", "alternative"):
+        # An alternative is a result in its own right. An adjacent paragraph about
+        # images cannot make a perplexity measurement support image generation.
+        target = hit["text"][max(0, start - 145) : end + 160] if role == "setup" else quote
+        if DISPLAY.search(domain) and LANGUAGE.search(target) and not DISPLAY.search(target):
+            return False
+        if LANGUAGE.search(domain) and DISPLAY.search(target) and not LANGUAGE.search(target):
+            return False
     if role != "setup":
         return True
     # A proposal on its own does not describe the settings used in an experiment.
@@ -87,11 +95,6 @@ def applicable(role, domain, hit, start, end, *, focus=""):
         # A training schedule may have many more steps than inference actually needs.
         if INFERENCE.search(focus) and not INFERENCE.search(quote):
             return False
-    target = hit["text"][max(0, start - 145) : end + 160]
-    if DISPLAY.search(domain) and LANGUAGE.search(target) and not DISPLAY.search(target):
-        return False
-    if LANGUAGE.search(domain) and DISPLAY.search(target) and not LANGUAGE.search(target):
-        return False
     return True
 
 

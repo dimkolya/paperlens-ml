@@ -2,16 +2,16 @@
 
 import time
 
-from . import advisor, evidence, reranker
+from . import advisor, evidence, overview, reranker
 
 MAX_ROUNDS = 3
 STATES = {
     "plan": "Разбираю вопрос",
     "search": "Ищу фрагменты",
     "rank": "Сопоставляю фрагменты с вопросом",
-    "expand": "Уточняю условия эксперимента",
+    "expand": "Уточняю поиск по статьям",
     "correct": "Переформулирую запрос",
-    "draft": "Готовлю ответ",
+    "draft": "Готовлю ответ по источникам",
     "check": "Проверяю выводы по цитатам",
     "answer": "Ответ готов",
     "empty": "Недостаточно данных",
@@ -87,7 +87,7 @@ def additional(index, result, selected, ranked, query):
     seen = {(h["doc"], h["n"]) for h in hits}
     names = result["named"]
     priority = list(dict.fromkeys(h["doc"] for h in hits if h["short"] in names))
-    scope = priority if priority and result["mode"] != "advice" else selected
+    scope = priority if priority and result["mode"] not in ("advice", "overview") else selected
     more = index.refine(query, scope, priority, seen, size=7, domain=result.get("domain", ""))
     fresh = []
     for h in more:
@@ -109,6 +109,8 @@ def next_query(question, result, ranking, previous, cause):
         variants.append(reranker.rewrite(question, result, previous, cause))
     variants.append(ranking.query)
     english = result.get("english") or question
+    if result["mode"] == "overview":
+        variants.append(english + " representative approaches and defining mechanisms")
     variants.append(english + " experimental setup measurements and limitations")
     variants.append(english + " method definition implementation details")
     return next((q for q in variants if reranker.distinct(q, previous)), "")
@@ -131,6 +133,7 @@ def research(index, question, result, selected, trace, draft, check, unsupported
     pool = list(result["sources"])
     previous = [question, result.get("english", ""), *result.get("queries", [])]
     advice = result["mode"] == "advice"
+    survey = result["mode"] == "overview"
     attempted_correction = False
     while True:
         trace.enter("rank", candidates=[h["id"] for h in pool])
@@ -148,7 +151,7 @@ def research(index, question, result, selected, trace, draft, check, unsupported
             can_retry
             and not cause
             and (
-                (advice and trace.round == 1)
+                ((advice or survey) and trace.round == 1)
                 or (ranking.verdict == "partial" and reranker.distinct(ranking.query, previous))
             )
         )
@@ -172,14 +175,23 @@ def research(index, question, result, selected, trace, draft, check, unsupported
             trace.enter("correct", reason=cause)
             attempted_correction = True
         else:
-            trace.enter("expand", reason="comparison" if advice else "partial")
+            trace.enter(
+                "expand", reason="comparison" if advice else ("overview" if survey else "partial")
+            )
         query = next_query(question, result, ranking, previous, cause)
         previous.append(query)
         before = len(result["sources"])
-        trace.record(query=query)
+        trace.record(query="" if survey and trace.round == 1 and not cause else query)
         trace.enter("search", query=query)
         if advice and trace.round == 2:
             pool = advisor.expand(index, question, result, selected, chosen, query)
+        elif survey and trace.round == 2:
+            pool = overview.expand(index, question, result, selected, chosen)
+            if pool:
+                trace.record(query="", searches=len(result["queries"]))
+                previous.extend(result["queries"])
+            else:
+                pool = additional(index, result, selected, chosen, query)
         else:
             pool = additional(index, result, selected, chosen, query)
         count = len(result["sources"]) - before

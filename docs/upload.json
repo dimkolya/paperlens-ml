@@ -4,24 +4,25 @@
   "model": "gemma4:12b",
   "system": "Ответь кратко. Приведи точные значения двух метрик из статьи. Если не знаешь, сообщи об этом.",
   "options": {
-    "temperature": 0,
+    "temperature": 1,
     "seed": 37,
-    "num_ctx": 16384,
-    "num_predict": 300
+    "num_ctx": 32768,
+    "num_predict": 6704
   },
+  "thinking": true,
   "without_retrieval": [
     {
       "question": "Какие Accuracy и Weighted F1 получила mBERT при переносе с газеты Kyym на форумы в статье Bootstrapping NLP for Sakha?",
-      "answer": "В статье «Bootstrapping NLP for Sakha» не указаны точные значения метрик Accuracy и Weighted F1 именно для модели mBERT при переносе с газеты Kyym на форумы. В работе приводятся результаты для других моделей и задач."
+      "answer": "Accuracy: 0.532\nWeighted F1: 0.533"
     },
     {
       "question": "Какие Accuracy и Weighted F1 получила mBERT при переносе с форумов на газету Kyym в статье Bootstrapping NLP for Sakha?",
-      "answer": "В статье «Bootstrapping NLP for Sakha» указаны следующие значения для mBERT при переносе с форумов на газету Kyym:\n\n*   **Accuracy:** 0.64\n*   **Weighted F1:** 0.63"
+      "answer": "Accuracy: 65.5%\nWeighted F1: 62.2%"
     }
   ],
   "before": {
-    "documents": 526,
-    "points": 46560,
+    "documents": 1243,
+    "points": 121146,
     "cases": [
       {
         "question": "Какие Accuracy и Weighted F1 получила mBERT при переносе с газеты Kyym на форумы в статье Bootstrapping NLP for Sakha?",
@@ -60,13 +61,13 @@
     ]
   },
   "with_pdf": {
-    "documents": 527,
-    "points": 46605,
+    "documents": 1244,
+    "points": 121191,
     "cases": [
       {
         "question": "Какие Accuracy и Weighted F1 получила mBERT при переносе с газеты Kyym на форумы в статье Bootstrapping NLP for Sakha?",
         "answer": [
-          "mBERT при переносе с газеты Kyym на форумы получил Accuracy 0.468 и Weighted F1 0.433."
+          "mBERT получила Accuracy 0.468 и Weighted F1 0.433 при переносе с газеты Kyym на форумы."
         ],
         "pdf_pages": [
           5
@@ -84,7 +85,7 @@
       {
         "question": "Какие Accuracy и Weighted F1 получила mBERT при переносе с форумов на газету Kyym в статье Bootstrapping NLP for Sakha?",
         "answer": [
-          "При переносе с форумов на газету Kyym mBERT показал Accuracy 0.256 и Weighted F1 0.249."
+          "mBERT получила Accuracy 0.256 и Weighted F1 0.249 при переносе с форумов на газету Kyym."
         ],
         "pdf_pages": [
           5
@@ -102,8 +103,8 @@
     ]
   },
   "after_removal": {
-    "documents": 526,
-    "points": 46560,
+    "documents": 1243,
+    "points": 121146,
     "cases": [
       {
         "question": "Какие Accuracy и Weighted F1 получила mBERT при переносе с газеты Kyym на форумы в статье Bootstrapping NLP for Sakha?",
